@@ -19,8 +19,10 @@ import com.compressly.domain.EncoderSettings
 import com.compressly.domain.JobStatus
 import com.compressly.domain.OutputNaming
 import com.compressly.domain.SizeEstimator
+import com.compressly.domain.SizeFit
 import com.compressly.domain.TrimRange
 import com.compressly.domain.VideoInfo
+import com.compressly.domain.fittedTo
 import com.compressly.domain.presetMatching
 import com.compressly.engine.FFmpegEngine
 import com.compressly.service.CompressionService
@@ -222,10 +224,34 @@ fun applyPreset(preset: CompressionPreset) {
     fun updateSettings(transform: (EncoderSettings) -> EncoderSettings) {
         _state.update { current ->
             val video = current.editorVideo ?: return@update current
-            val next = transform(current.settings)
+            val old = current.settings
+            val edited = transform(old)
+            // A size limit owns these three, so changing one by hand switches it off.
+            val takesOver = edited.crf != old.crf || edited.codec != old.codec ||
+                edited.resolution != old.resolution
+            val next = if (takesOver) {
+                edited.copy(targetBytes = null, videoBitrateKbps = null)
+            } else {
+                edited
+            }
             current.copy(
                 settings = next,
                 activePreset = presetMatching(video, next),
+            )
+        }
+        recomputeEstimate()
+    }
+
+    /** Turns the Discord size limit on, or back off to the balanced preset. */
+    fun toggleDiscordLimit() {
+        if (_state.value.settings.targetBytes != null) {
+            applyPreset(CompressionPreset.BALANCED)
+            return
+        }
+        _state.update {
+            it.copy(
+                settings = it.settings.copy(targetBytes = SizeFit.DISCORD_FREE_BYTES),
+                activePreset = CompressionPreset.CUSTOM,
             )
         }
         recomputeEstimate()
@@ -236,7 +262,7 @@ fun applyPreset(preset: CompressionPreset) {
     fun enqueueEditorJob() {
         val current = _state.value
         val video = current.editorVideo ?: return
-        if (current.editorDurationMs <= 0) return
+        if (current.editorDurationMs <= 0 || current.settings.cannotFit) return
 
         JobRepository.enqueue(
             video = video,
@@ -265,7 +291,7 @@ fun applyPreset(preset: CompressionPreset) {
             JobRepository.enqueue(
                 video = video,
                 trim = trim,
-                settings = settings,
+                settings = settings.fittedTo(video, trim),
                 trimmedSourceBytes = video.sizeBytes,
             )
         }
@@ -314,13 +340,15 @@ fun applyPreset(preset: CompressionPreset) {
     private fun recomputeEstimate() {
         val current = _state.value
         val video = current.editorVideo ?: return
+        // A size limit depends on length, frame rate and audio, so it is re-fitted here.
+        val settings = current.settings.fittedTo(video, current.trim, current.editorFrameRate)
         val bytes = SizeEstimator.estimateBytes(
             source = video,
             trim = current.trim,
-            settings = current.settings,
+            settings = settings,
             sourceFps = current.editorFrameRate,
         )
-        _state.update { it.copy(estimatedBytes = bytes) }
+        _state.update { it.copy(settings = settings, estimatedBytes = bytes) }
     }
 
     /** Estimated size for a whole-clip job, used by the batch summary. */

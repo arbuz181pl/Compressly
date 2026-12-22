@@ -105,6 +105,7 @@ fun CompresslyRoot() {
                 onTrimChange = viewModel::setTrim,
                 onScrub = viewModel::setPlayhead,
                 onPreset = viewModel::applyPreset,
+                onToggleDiscordLimit = viewModel::toggleDiscordLimit,
                 onSettingsChange = viewModel::updateSettings,
                 onNameChange = viewModel::setOutputName,
                 onTogglePlay = viewModel::togglePlay,

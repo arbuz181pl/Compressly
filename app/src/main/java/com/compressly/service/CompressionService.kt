@@ -15,6 +15,7 @@ import com.compressly.data.MediaStoreWriter
 import com.compressly.data.VideoProbe
 import com.compressly.domain.CompressResult
 import com.compressly.domain.JobStatus
+import com.compressly.domain.SizeFit
 import com.compressly.engine.EncodeOutcome
 import com.compressly.engine.FFmpegArgs
 import com.compressly.engine.FFmpegEngine
@@ -28,6 +29,9 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 private const val TAG = "Compressly/Service"
+
+/** Encodes allowed for a size-limited job before giving up on fitting it. */
+private const val MAX_FIT_ATTEMPTS = 3
 
 /**
  * Runs the batch queue as a foreground service so compression survives the app being
@@ -135,6 +139,11 @@ class CompressionService : Service() {
     private suspend fun runJob(jobId: String) {
         val job = JobRepository.jobs.value.firstOrNull { it.id == jobId } ?: return
 
+        if (job.settings.cannotFit) {
+            JobRepository.markFailed(jobId, "Too long to fit the size limit. Trim it shorter.")
+            return
+        }
+
         JobRepository.markRunning(jobId)
 
         var staged: File? = null
@@ -147,17 +156,34 @@ class CompressionService : Service() {
             // 2. Encode to a private temp file. The MediaStore entry is only created once
             //    the encode succeeds, so a failure never leaves a broken row behind.
             encoded = writer.tempOutput(jobId)
-            val args = FFmpegArgs.build(
-                inputPath = staged.absolutePath,
-                outputPath = encoded.absolutePath,
-                video = job.video,
-                trim = job.trim,
-                settings = job.settings,
-            )
-
             val started = System.currentTimeMillis()
-            val outcome = engine.encode(args, job.trim.durationMs) { progress ->
-                JobRepository.markProgress(jobId, progress.fraction, progress.speed, progress.etaSeconds)
+            var settings = job.settings
+            var attempt = 1
+            var outcome: EncodeOutcome
+            while (true) {
+                val args = FFmpegArgs.build(
+                    inputPath = staged.absolutePath,
+                    outputPath = encoded.absolutePath,
+                    video = job.video,
+                    trim = job.trim,
+                    settings = settings,
+                )
+                outcome = engine.encode(args, job.trim.durationMs) { progress ->
+                    JobRepository.markProgress(jobId, progress.fraction, progress.speed, progress.etaSeconds)
+                }
+
+                // Bitrate targets can drift, so check the real size and go lower if needed.
+                val limit = settings.targetBytes ?: break
+                val bitrate = settings.videoBitrateKbps ?: break
+                if (outcome !is EncodeOutcome.Success || encoded.length() <= limit) break
+                if (attempt == MAX_FIT_ATTEMPTS) {
+                    JobRepository.markFailed(jobId, "Could not fit the size limit. Trim it shorter.")
+                    return
+                }
+                attempt++
+                settings = settings.copy(
+                    videoBitrateKbps = SizeFit.retryKbps(bitrate, encoded.length(), limit),
+                )
             }
 
             when (outcome) {

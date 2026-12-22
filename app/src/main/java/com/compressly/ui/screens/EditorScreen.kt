@@ -57,6 +57,7 @@ import com.compressly.data.ThumbnailStrip
 import com.compressly.domain.CompressionPreset
 import com.compressly.domain.EncoderSettings
 import com.compressly.domain.ResolutionOption
+import com.compressly.domain.SizeFit
 import com.compressly.domain.SpeedPreset
 import com.compressly.domain.TrimRange
 import com.compressly.domain.VideoCodec
@@ -80,6 +81,7 @@ fun EditorScreen(
     onTrimChange: (TrimRange) -> Unit,
     onScrub: (Long) -> Unit,
     onPreset: (CompressionPreset) -> Unit,
+    onToggleDiscordLimit: () -> Unit,
     onSettingsChange: ((EncoderSettings) -> EncoderSettings) -> Unit,
     onNameChange: (String) -> Unit,
     onTogglePlay: () -> Unit,
@@ -107,7 +109,7 @@ fun EditorScreen(
                 shape = AppShapes.pill,
                 expanded = true,
                 icon = { Icon(Icons.Filled.Compress, contentDescription = null) },
-                text = { Text("Compress") },
+                text = { Text(if (state.settings.cannotFit) "Too long for Discord" else "Compress") },
             )
         },
     ) { padding ->
@@ -228,8 +230,36 @@ fun EditorScreen(
                     }
                 }
             }
+            val discordLimit = state.settings.targetBytes
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                FilterChip(
+                    selected = discordLimit != null,
+                    onClick = onToggleDiscordLimit,
+                    label = { Text("Fit Discord (${SizeFit.DISCORD_FREE_BYTES / 1_000_000} MB)") },
+                )
+                InfoTip(title = "Fit Discord", text = Explain.DISCORD)
+            }
             Text(
-                state.activePreset.blurb,
+                when {
+                    discordLimit == null -> state.activePreset.blurb
+                    state.settings.cannotFit -> {
+                        val max = SizeFit.maxDurationMs(
+                            discordLimit,
+                            withAudio = state.settings.keepAudio && video.hasAudio,
+                        )
+                        "Too long to fit. Trim it to ${Format.duration(max)} or less."
+                    }
+                    else -> "Quality is set by the size limit: up to " +
+                        "${state.settings.resolution.label} at ${state.settings.videoBitrateKbps} kbps"
+                },
+                color = if (state.settings.cannotFit) {
+                    androidx.compose.material3.MaterialTheme.colorScheme.error
+                } else {
+                    Color.Unspecified
+                },
                 style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
             )
 
@@ -248,7 +278,7 @@ fun EditorScreen(
                     InfoTip(title = "CRF", text = Explain.CRF)
                 }
                 Text(
-                    "${state.settings.crf}",
+                    if (state.settings.targetBytes != null) "Auto" else "${state.settings.crf}",
                     fontWeight = FontWeight.Bold,
                 )
             }
@@ -259,7 +289,11 @@ fun EditorScreen(
                 steps = 21,
             )
             Text(
-                qualityHint(state.settings.crf),
+                if (state.settings.targetBytes != null) {
+                    "Move the slider to go back to manual quality"
+                } else {
+                    qualityHint(state.settings.crf)
+                },
                 style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
             )
 

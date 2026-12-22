@@ -75,7 +75,13 @@ data class EncoderSettings(
     val keepAudio: Boolean = true,
     /** Caps the output frame rate, often the biggest size lever after CRF. */
     val fpsCap: Int? = null,
-)
+    /** Hard output size limit. When set, [videoBitrateKbps] replaces [crf]; see [SizeFit]. */
+    val targetBytes: Long? = null,
+    /** Video bitrate chosen for [targetBytes]; null when the clip is too long to fit. */
+    val videoBitrateKbps: Int? = null,
+) {
+    val cannotFit: Boolean get() = targetBytes != null && videoBitrateKbps == null
+}
 
 /** One-tap configurations, plus the Custom state the user lands in by editing anything. */
 enum class CompressionPreset(

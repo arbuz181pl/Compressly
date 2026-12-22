@@ -41,6 +41,11 @@ object SizeEstimator {
         settings: EncoderSettings,
         sourceFps: Double = ASSUMED_FPS,
     ): Long {
+        val audioKbps = if (settings.keepAudio && source.hasAudio) settings.audioBitrateKbps else 0
+        if (settings.targetBytes != null && settings.videoBitrateKbps != null) {
+            // Bitrate mode: the size follows directly from the bitrate. kbps * ms = bits.
+            return (settings.videoBitrateKbps + audioKbps) * trim.durationMs / 8
+        }
         val (w, h) = targetSize(source, settings)
         return estimateBytesFor(
             width = w,
@@ -49,7 +54,7 @@ object SizeEstimator {
             fpsCap = settings.fpsCap,
             crf = settings.crf,
             codec = settings.codec,
-            audioBitrateKbps = if (settings.keepAudio && source.hasAudio) settings.audioBitrateKbps else 0,
+            audioBitrateKbps = audioKbps,
             seconds = trim.durationMs / 1000.0,
         )
     }

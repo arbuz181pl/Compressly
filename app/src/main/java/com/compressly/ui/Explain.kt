@@ -18,6 +18,11 @@ object Explain {
         "CRF does not target a fixed bitrate, so the final size still depends on how busy " +
         "the footage is."
 
+    val DISCORD = "Makes the file fit Discord's 20 MB upload limit for free accounts. The app " +
+        "picks the bitrate, resolution and frame rate from the clip's length, so shorter " +
+        "clips look better.\n\n" +
+        "Changing the CRF, codec or resolution by hand turns this off."
+
     val RESOLUTION = "Caps the picture at a maximum height. Keeping the source's own " +
         "resolution avoids a second generation of compression and encodes much faster.\n\n" +
         "The app never upscales, because enlarging a video spends bits without adding any " +

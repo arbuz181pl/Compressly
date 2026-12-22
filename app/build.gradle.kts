@@ -83,6 +83,8 @@ android {
 
     buildFeatures {
         compose = true
+        // Gives the home screen BuildConfig.VERSION_NAME.
+        buildConfig = true
     }
 
     packaging {

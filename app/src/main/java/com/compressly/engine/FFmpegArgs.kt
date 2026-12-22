@@ -69,8 +69,18 @@ object FFmpegArgs {
                 add("libx264")
                 add("-preset")
                 add(settings.speed.ffmpegName)
-                add("-crf")
-                add(settings.crf.toString())
+                val bitrate = settings.videoBitrateKbps
+                if (settings.targetBytes != null && bitrate != null) {
+                    add("-b:v")
+                    add("${bitrate}k")
+                    add("-maxrate")
+                    add("${bitrate * 3 / 2}k")
+                    add("-bufsize")
+                    add("${bitrate * 2}k")
+                } else {
+                    add("-crf")
+                    add(settings.crf.toString())
+                }
                 add("-profile:v")
                 add("high")
                 // 4.1 covers 1080p30 and is the safest level for broad device playback.
