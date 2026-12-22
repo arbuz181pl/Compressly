@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.compressly.BuildConfig
 import com.compressly.ui.theme.AppShapes
 import com.compressly.core.Format
 import com.compressly.domain.CompressJob
@@ -67,6 +68,7 @@ fun HomeScreen(
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text("Compressly") },
+                subtitle = { Text("Version ${BuildConfig.VERSION_NAME}") },
                 actions = {
                     if (state.hasQueue) {
                         TextButton(onClick = onOpenQueue) { Text("Queue") }
