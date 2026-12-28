@@ -1,5 +1,8 @@
 package com.compressly.ui
 
+import com.compressly.core.Feel
+import com.compressly.service.ResultNotifications
+import com.compressly.domain.ExportKind
 import android.Manifest
 import android.app.Application
 import android.content.Intent
@@ -78,6 +81,8 @@ class CompresslyViewModel(app: Application) : AndroidViewModel(app) {
 
     fun goQueue() = _state.update { it.copy(screen = Screen.QUEUE) }
 
+    fun openStudio() = _state.update { it.copy(screen = Screen.STUDIO, isPlaying = false) }
+
     fun openPicker() = _state.update {
         it.copy(screen = Screen.PICKER, selection = emptySet())
     }
@@ -86,7 +91,7 @@ class CompresslyViewModel(app: Application) : AndroidViewModel(app) {
         when (it.screen) {
             Screen.EDITOR -> it.copy(screen = Screen.PICKER, editorVideo = null)
             Screen.PICKER -> it.copy(screen = Screen.HOME, selection = emptySet())
-            Screen.QUEUE -> it.copy(screen = Screen.HOME)
+            Screen.QUEUE, Screen.STUDIO -> it.copy(screen = Screen.HOME)
             Screen.HOME -> it
         }
     }
@@ -201,7 +206,7 @@ class CompresslyViewModel(app: Application) : AndroidViewModel(app) {
 
     fun onPreviewFailed() = _state.update { it.copy(previewFailed = true, isPlaying = false) }
 
-fun applyPreset(preset: CompressionPreset) {
+    fun applyPreset(preset: CompressionPreset) {
         val video = _state.value.editorVideo ?: return
         if (preset == CompressionPreset.CUSTOM) {
             // Custom is a state, not a recipe: mark it without touching the user's settings.
@@ -257,21 +262,29 @@ fun applyPreset(preset: CompressionPreset) {
         recomputeEstimate()
     }
 
+    fun setKind(kind: ExportKind) {
+        _state.update { it.copy(kind = kind) }
+        recomputeEstimate()
+    }
+
     fun setOutputName(raw: String) = _state.update { it.copy(outputName = raw) }
 
     fun enqueueEditorJob() {
         val current = _state.value
         val video = current.editorVideo ?: return
-        if (current.editorDurationMs <= 0 || current.settings.cannotFit) return
+        if (current.editorDurationMs <= 0 || (current.settings.cannotFit && !current.kind.isSound)) return
+        val kind = current.kind.takeIf { it.isVideo || video.hasAudio } ?: ExportKind.MP4
 
         JobRepository.enqueue(
             video = video,
             trim = current.trim,
             settings = current.settings,
             trimmedSourceBytes = SizeEstimator.trimmedSourceBytes(video, current.trim),
-            outputName = OutputNaming.sanitize(current.outputName, video.displayName),
+            outputName = OutputNaming.sanitize(current.outputName, video.displayName, kind.extension),
+            kind = kind,
         )
         CompressionService.start(getApplication())
+        Feel.START.play(getApplication())
         _state.update { it.copy(screen = Screen.QUEUE) }
     }
 
@@ -296,6 +309,7 @@ fun applyPreset(preset: CompressionPreset) {
             )
         }
         CompressionService.start(getApplication())
+        Feel.START.play(getApplication())
         _state.update { it.copy(screen = Screen.QUEUE, selection = emptySet()) }
     }
 
@@ -303,7 +317,16 @@ fun applyPreset(preset: CompressionPreset) {
 
     // region Results
 
-    fun dismissJob(id: String) = JobRepository.dismiss(id)
+    fun dismissJob(id: String) {
+        ResultNotifications.remove(getApplication(), id)
+        JobRepository.dismiss(id)
+    }
+
+    fun retryJob(id: String) {
+        ResultNotifications.remove(getApplication(), id)
+        JobRepository.retry(id)
+        CompressionService.start(getApplication())
+    }
 
     fun clearFinished() = JobRepository.clearFinished()
 
@@ -342,7 +365,9 @@ fun applyPreset(preset: CompressionPreset) {
         val video = current.editorVideo ?: return
         // A size limit depends on length, frame rate and audio, so it is re-fitted here.
         val settings = current.settings.fittedTo(video, current.trim, current.editorFrameRate)
-        val bytes = SizeEstimator.estimateBytes(
+        val bytes = if (current.kind.isSound) {
+            SizeEstimator.soundBytes(current.kind, settings, current.trim.durationMs)
+        } else SizeEstimator.estimateBytes(
             source = video,
             trim = current.trim,
             settings = settings,

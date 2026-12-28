@@ -42,23 +42,13 @@ object Format {
         }
     }
 
-    fun eta(seconds: Long?): String {
-        if (seconds == null || seconds < 0) return "--"
-        if (seconds < 60) return "${seconds}s left"
-        val m = seconds / 60
-        val s = seconds % 60
-        return if (m < 60) "${m}m ${s}s left" else "${m / 60}h ${m % 60}m left"
-    }
-
     fun speed(value: Double): String =
         if (value <= 0.0) "--" else String.format(Locale.ROOT, "%.2fx", value)
 
+    /** Clip speed as people write it: 0.5×, 2×. */
+    fun times(value: Float): String =
+        String.format(Locale.ROOT, "%.2f", value).trimEnd('0').trimEnd('.') + "\u00D7"
+
     fun percent(fraction: Float): String =
         if (fraction <= 0f) "0%" else "${(fraction * 100).roundToInt().coerceIn(0, 100)}%"
-
-    fun saved(fraction: Float): String {
-        if (fraction <= 0f) return "No change"
-        val pct = (fraction * 100).roundToInt().coerceIn(0, 999)
-        return "$pct% smaller"
-    }
 }

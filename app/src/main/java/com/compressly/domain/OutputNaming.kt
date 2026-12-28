@@ -16,6 +16,7 @@ object OutputNaming {
     private val VIDEO_EXTENSIONS = listOf(
         ".mp4", ".mov", ".mkv", ".avi", ".webm", ".m4v",
         ".3gp", ".mpeg", ".mpg", ".wmv", ".flv", ".ts",
+        ".m4a", ".mp3", ".wav", ".gif",
     )
 
     /** Name shown in the editor before compressing. */
@@ -26,11 +27,11 @@ object OutputNaming {
     }
 
     /**
-     * Sanitises [raw] for use as a MediaStore display name, guaranteeing a `.mp4` extension.
+     * Sanitises [raw] for use as a MediaStore display name, guaranteeing [extension].
      * Falls back to a name derived from [fallbackSource] when nothing usable survives.
      */
-    fun sanitize(raw: String, fallbackSource: String): String {
-        val fallback = "${defaultFor(fallbackSource)}-compressed.mp4"
+    fun sanitize(raw: String, fallbackSource: String, extension: String = EXTENSION): String {
+        val fallback = "${defaultFor(fallbackSource)}-compressed$extension"
 
         val cleaned = ILLEGAL.replace(raw, " ")
             .replace(Regex("\\s+"), " ")
@@ -54,11 +55,11 @@ object OutputNaming {
             return fallback
         }
 
-        return if (stem.length + EXTENSION.length <= MAX_LENGTH) {
-            stem + EXTENSION
+        return if (stem.length + extension.length <= MAX_LENGTH) {
+            stem + extension
         } else {
             // Truncate the stem, never the extension.
-            stem.take(MAX_LENGTH - EXTENSION.length).trimEnd() + EXTENSION
+            stem.take(MAX_LENGTH - extension.length).trimEnd() + extension
         }
     }
 

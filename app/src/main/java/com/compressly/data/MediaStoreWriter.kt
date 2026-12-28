@@ -1,10 +1,10 @@
 package com.compressly.data
 
+import com.compressly.domain.ExportKind
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
 import android.os.Build
-import android.os.Environment
 import android.provider.MediaStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -32,7 +32,8 @@ class MediaStoreWriter(private val context: Context) {
     }
 
     /** Cache-only temp name; never shown to the user. */
-    fun tempOutput(jobId: String): File = File(workDir, "out_$jobId.mp4")
+    fun tempOutput(jobId: String, kind: ExportKind = ExportKind.MP4): File =
+        File(workDir, "out_$jobId${kind.extension}")
 
     /** Copies the source into the cache so FFmpeg can seek it. Returns the file. */
     suspend fun stageInput(jobId: String, uri: Uri, displayName: String): File =
@@ -54,20 +55,28 @@ class MediaStoreWriter(private val context: Context) {
         }
 
     /**
-     * Publishes [source] into Movies/Compressly and returns the resulting MediaStore uri.
+     * Publishes [source] into the Compressly folder for its [kind] and returns the resulting MediaStore uri.
      * The entry is created pending and only made visible once the bytes are fully written.
      */
-    suspend fun publish(source: File, displayName: String): Uri = withContext(Dispatchers.IO) {
+    suspend fun publish(
+        source: File,
+        displayName: String,
+        kind: ExportKind = ExportKind.MP4,
+    ): Uri = withContext(Dispatchers.IO) {
         val resolver = context.contentResolver
-        val collection = VideoLibrary.outputCollection()
+        val collection = when {
+            kind.isVideo -> VideoLibrary.outputCollection()
+            kind.isSound -> MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+            else -> MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+        }
 
         val values = ContentValues().apply {
             put(MediaStore.Video.Media.DISPLAY_NAME, displayName)
-            put(MediaStore.Video.Media.MIME_TYPE, VideoLibrary.MIME_MP4)
+            put(MediaStore.Video.Media.MIME_TYPE, kind.mime)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 put(
                     MediaStore.Video.Media.RELATIVE_PATH,
-                    Environment.DIRECTORY_MOVIES + "/" + VideoLibrary.ALBUM,
+                    kind.folder + "/" + VideoLibrary.ALBUM,
                 )
                 put(MediaStore.Video.Media.IS_PENDING, 1)
             }

@@ -1,5 +1,6 @@
 package com.compressly.engine
 
+import com.compressly.domain.ExportKind
 import com.compressly.domain.EncoderSettings
 import com.compressly.domain.TrimRange
 import com.compressly.domain.VideoCodec
@@ -20,6 +21,7 @@ object FFmpegArgs {
         video: VideoInfo,
         trim: TrimRange,
         settings: EncoderSettings,
+        kind: ExportKind = ExportKind.MP4,
     ): Array<String> {
         val args = mutableListOf<String>()
 
@@ -40,29 +42,53 @@ object FFmpegArgs {
         }
 
         // Map explicitly so subtitle/data tracks never leak into the output.
-        args += listOf("-map", "0:v:0")
-        if (settings.keepAudio && video.hasAudio) {
+        if (kind.isVideo) args += listOf("-map", "0:v:0")
+        if ((settings.keepAudio || kind.isSound) && video.hasAudio) {
             args += listOf("-map", "0:a:0?")
         }
 
         val filters = buildFilterChain(video, settings)
-        if (filters.isNotEmpty()) {
+        if (kind.isVideo && filters.isNotEmpty()) {
             args += listOf("-vf", filters)
         }
 
-        args += buildVideoCodecArgs(settings)
-        args += buildAudioArgs(settings, video)
+        if (kind.isVideo) args += videoCodecArgs(settings, kind)
+        args += audioArgs(settings.copy(keepAudio = settings.keepAudio || kind.isSound), video.hasAudio, kind)
 
         // Rewind metadata so the player can start rendering before the whole file is read,
         // and drop any residual rotation side data (the pixels are already upright).
-        args += listOf("-metadata:s:v:0", "rotate=0")
-        args += listOf("-movflags", "+faststart")
+        if (kind.isVideo) args += listOf("-metadata:s:v:0", "rotate=0")
+        args += containerArgs(kind)
 
         args += outputPath
         return args.toTypedArray()
     }
 
-    private fun buildVideoCodecArgs(settings: EncoderSettings): List<String> = buildList {
+    /** Only the MP4 family has an index that can be moved to the front. */
+    internal fun containerArgs(kind: ExportKind): List<String> = when (kind) {
+        ExportKind.MP4, ExportKind.MOV, ExportKind.M4A -> listOf("-movflags", "+faststart")
+        else -> emptyList()
+    }
+
+    /** WebM only takes VP9 here, so it overrides the chosen codec. */
+    private fun vp9Args(settings: EncoderSettings): List<String> = buildList {
+        addAll(listOf("-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "6", "-row-mt", "1"))
+        val bitrate = settings.videoBitrateKbps
+        if (settings.targetBytes != null && bitrate != null) {
+            addAll(listOf("-b:v", "${bitrate}k", "-maxrate", "${bitrate * 3 / 2}k", "-bufsize", "${bitrate * 2}k"))
+        } else {
+            // VP9 counts quality on a longer scale than H.264.
+            addAll(listOf("-b:v", "0", "-crf", (settings.crf + 8).toString()))
+        }
+        addAll(listOf("-pix_fmt", "yuv420p"))
+        settings.fpsCap?.let { addAll(listOf("-r", it.toString())) }
+    }
+
+    internal fun videoCodecArgs(settings: EncoderSettings, kind: ExportKind = ExportKind.MP4): List<String> = buildList {
+        if (kind == ExportKind.WEBM) {
+            addAll(vp9Args(settings))
+            return@buildList
+        }
         when (settings.codec) {
             VideoCodec.H264 -> {
                 add("-c:v")
@@ -95,8 +121,7 @@ object FFmpegArgs {
                 add("-crf")
                 add(settings.crf.toString())
                 // hvc1 makes HEVC playable in more players than the hev1 default.
-                add("-tag:v")
-                add("hvc1")
+                if (kind != ExportKind.MKV) addAll(listOf("-tag:v", "hvc1"))
                 add("-x265-params")
                 add("log-level=error")
             }
@@ -117,21 +142,23 @@ object FFmpegArgs {
         }
     }
 
-    private fun buildAudioArgs(settings: EncoderSettings, video: VideoInfo): List<String> =
-        if (!settings.keepAudio || !video.hasAudio) {
-            listOf("-an")
-        } else {
-            listOf(
-                "-c:a",
-                "aac",
-                "-b:a",
-                "${settings.audioBitrateKbps}k",
-                "-ac",
-                "2",
-                "-ar",
-                "44100",
-            )
+    internal fun audioArgs(
+        settings: EncoderSettings,
+        hasAudio: Boolean,
+        kind: ExportKind = ExportKind.MP4,
+    ): List<String> {
+        if (!settings.keepAudio || !hasAudio) return listOf("-an")
+        val codec = when (kind) {
+            ExportKind.WEBM -> "libopus"
+            ExportKind.MP3 -> "libmp3lame"
+            ExportKind.WAV -> "pcm_s16le"
+            else -> "aac"
         }
+        val bitrate = if (kind == ExportKind.WAV) emptyList() else listOf("-b:a", "${settings.audioBitrateKbps}k")
+        // Opus only knows 48 kHz.
+        val rate = if (kind == ExportKind.WEBM) "48000" else "44100"
+        return listOf("-c:a", codec) + bitrate + listOf("-ac", "2", "-ar", rate)
+    }
 
     private fun buildFilterChain(video: VideoInfo, settings: EncoderSettings): String {
         val parts = mutableListOf<String>()

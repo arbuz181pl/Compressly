@@ -1,5 +1,9 @@
 package com.compressly.service
 
+import com.compressly.domain.SizeEstimator
+import com.compressly.domain.CompressJob
+import com.compressly.domain.JobError
+import com.compressly.R
 import android.annotation.SuppressLint
 import android.app.NotificationManager
 import android.app.Service
@@ -19,6 +23,7 @@ import com.compressly.domain.SizeFit
 import com.compressly.engine.EncodeOutcome
 import com.compressly.engine.FFmpegArgs
 import com.compressly.engine.FFmpegEngine
+import com.compressly.engine.ProjectArgs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -32,6 +37,8 @@ private const val TAG = "Compressly/Service"
 
 /** Encodes allowed for a size-limited job before giving up on fitting it. */
 private const val MAX_FIT_ATTEMPTS = 3
+
+private const val FULL_DISK_BYTES = 20L * 1024 * 1024
 
 /**
  * Runs the batch queue as a foreground service so compression survives the app being
@@ -58,6 +65,7 @@ class CompressionService : Service() {
         writer = MediaStoreWriter(applicationContext)
         probe = VideoProbe(applicationContext)
         CompressionNotifications.createChannel(this)
+        ResultNotifications.createChannel(this)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -129,7 +137,7 @@ class CompressionService : Service() {
                 runJob(job.id)
             } catch (t: Throwable) {
                 Log.e(TAG, "Job ${job.id} crashed", t)
-                JobRepository.markFailed(job.id, t.message ?: "Unexpected error")
+                fail(job.id, JobError.from(t.toString()))
             } finally {
                 currentJobId = null
             }
@@ -140,34 +148,72 @@ class CompressionService : Service() {
         val job = JobRepository.jobs.value.firstOrNull { it.id == jobId } ?: return
 
         if (job.settings.cannotFit) {
-            JobRepository.markFailed(jobId, "Too long to fit the size limit. Trim it shorter.")
+            fail(jobId, JobError.TOO_LONG)
+            return
+        }
+        // Say so now instead of after minutes of work.
+        val room = JobError.bytesNeeded(if (job.project == null) job.video.sizeBytes else 0L, expectedBytes(job))
+        if (writer.workDir.usableSpace < room) {
+            fail(jobId, JobError.SPACE)
             return
         }
 
         JobRepository.markRunning(jobId)
 
-        var staged: File? = null
+        val staged = mutableListOf<File>()
         var encoded: File? = null
 
         try {
             // 1. Stage the source so FFmpeg can seek it accurately.
-            staged = writer.stageInput(jobId, job.video.uri, job.video.displayName)
+            val project = job.project
+            val plan = if (project != null) {
+                ProjectStager(this, writer).stage(jobId, project, job.settings) { staged += it }
+            } else {
+                null
+            }
+            val single = if (plan == null) {
+                writer.stageInput(jobId, job.video.uri, job.video.displayName).also { staged += it }
+            } else {
+                null
+            }
 
             // 2. Encode to a private temp file. The MediaStore entry is only created once
             //    the encode succeeds, so a failure never leaves a broken row behind.
-            encoded = writer.tempOutput(jobId)
+            encoded = writer.tempOutput(jobId, job.kind)
             val started = System.currentTimeMillis()
             var settings = job.settings
             var attempt = 1
             var outcome: EncodeOutcome
             while (true) {
-                val args = FFmpegArgs.build(
-                    inputPath = staged.absolutePath,
-                    outputPath = encoded.absolutePath,
-                    video = job.video,
-                    trim = job.trim,
-                    settings = settings,
-                )
+                val args = if (plan != null && project != null) {
+                    ProjectArgs.build(
+                        clips = plan.clips,
+                        sounds = plan.sounds,
+                        overlays = plan.overlays,
+                        width = plan.width,
+                        height = plan.height,
+                        fps = job.projectFps,
+                        backdrop = project.backdrop,
+                        adjust = project.adjust,
+                        fadeIn = project.fadeIn,
+                        fadeOut = project.fadeOut,
+                        settings = settings,
+                        outputPath = encoded.absolutePath,
+                        kind = job.kind,
+                        layers = plan.layers,
+                        vignette = project.vignette,
+                        duck = project.duck,
+                    )
+                } else {
+                    FFmpegArgs.build(
+                        inputPath = checkNotNull(single).absolutePath,
+                        outputPath = encoded.absolutePath,
+                        video = job.video,
+                        trim = job.trim,
+                        settings = settings,
+                        kind = job.kind,
+                    )
+                }
                 outcome = engine.encode(args, job.trim.durationMs) { progress ->
                     JobRepository.markProgress(jobId, progress.fraction, progress.speed, progress.etaSeconds)
                 }
@@ -177,7 +223,7 @@ class CompressionService : Service() {
                 val bitrate = settings.videoBitrateKbps ?: break
                 if (outcome !is EncodeOutcome.Success || encoded.length() <= limit) break
                 if (attempt == MAX_FIT_ATTEMPTS) {
-                    JobRepository.markFailed(jobId, "Could not fit the size limit. Trim it shorter.")
+                    fail(jobId, JobError.TOO_LONG)
                     return
                 }
                 attempt++
@@ -193,7 +239,7 @@ class CompressionService : Service() {
                 }
                 is EncodeOutcome.Failure -> {
                     Log.e(TAG, "ffmpeg failed for ${job.video.displayName}:\n${outcome.log.take(2000)}")
-                    JobRepository.markFailed(jobId, friendlyError(outcome.message))
+                    fail(jobId, reason(outcome.message + "\n" + outcome.log))
                     return
                 }
                 is EncodeOutcome.Success -> Unit
@@ -202,41 +248,59 @@ class CompressionService : Service() {
             // 3. Read the real size before the temp file is cleaned up.
             val outputBytes = encoded.length().takeIf { it > 0 } ?: 0L
             val displayName = job.outputName
-            val outputUri = writer.publish(encoded, displayName)
+            val outputUri = writer.publish(encoded, displayName, job.kind)
             val (outW, outH) = probe.dimensions(outputUri)
                 ?: (job.video.width to job.video.height)
 
-            JobRepository.markCompleted(
-                jobId,
-                CompressResult(
-                    uri = outputUri,
-                    displayName = displayName,
-                    sizeBytes = outputBytes,
-                    durationMs = job.trim.durationMs,
-                    width = outW,
-                    height = outH,
-                    elapsedMs = System.currentTimeMillis() - started,
-                ),
+            val result = CompressResult(
+                uri = outputUri,
+                displayName = displayName,
+                sizeBytes = outputBytes,
+                durationMs = job.trim.durationMs,
+                width = outW,
+                height = outH,
+                elapsedMs = System.currentTimeMillis() - started,
             )
+            // Told first: once the last job is done the service stops itself.
+            ResultNotifications.saved(this, job, result)
+            JobRepository.markCompleted(jobId, result)
         } catch (t: Throwable) {
             Log.e(TAG, "Job $jobId failed", t)
-            JobRepository.markFailed(jobId, friendlyError(t.message ?: "Could not process this video"))
+            fail(jobId, reason(t.toString()))
         } finally {
-            staged?.let { writer.discard(it) }
+            staged.forEach { writer.discard(it) }
             encoded?.let { writer.discard(it) }
         }
     }
 
-    private fun friendlyError(raw: String): String {
-        val lower = raw.lowercase()
-        return when {
-            "no space left" in lower -> "Not enough storage space"
-            "permission denied" in lower -> "Permission denied while writing the file"
-            "invalid data found" in lower -> "Unsupported or damaged video file"
-            "unknown encoder" in lower -> "This device cannot encode with the selected codec"
-            "decoder" in lower && "not found" in lower -> "No decoder available for this video"
-            else -> raw.take(180)
-        }
+    private fun expectedBytes(job: CompressJob): Long = when {
+        job.kind.isSound -> SizeEstimator.soundBytes(job.kind, job.settings, job.trim.durationMs)
+        job.project == null -> SizeEstimator.estimateBytes(job.video, job.trim, job.settings)
+        else -> SizeEstimator.estimateBytesFor(
+            width = job.video.width,
+            height = job.video.height,
+            sourceFps = job.projectFps,
+            fpsCap = job.settings.fpsCap,
+            crf = job.settings.crf,
+            codec = job.settings.codec,
+            audioBitrateKbps = job.settings.audioBitrateKbps,
+            seconds = job.trim.durationMs / 1000.0,
+        )
+    }
+
+    /** Marks the job failed and tells the person, in the app and as a notification. */
+    private fun fail(jobId: String, error: JobError) {
+        val job = JobRepository.jobs.value.firstOrNull { it.id == jobId } ?: return
+        if (job.status == JobStatus.CANCELLED) return
+        val message = getString(ResultNotifications.message(error))
+        ResultNotifications.failed(this, job, message)
+        JobRepository.markFailed(jobId, message)
+    }
+
+    /** FFmpeg does not always name a full disk, so an unclear failure is checked against it. */
+    private fun reason(raw: String): JobError {
+        val error = JobError.from(raw)
+        return if (error == JobError.OTHER && writer.workDir.usableSpace < FULL_DISK_BYTES) JobError.SPACE else error
     }
 
     private fun cancelCurrent() {

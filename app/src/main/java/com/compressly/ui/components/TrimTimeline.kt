@@ -1,5 +1,9 @@
 package com.compressly.ui.components
 
+import com.compressly.ui.theme.Brand
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.foundation.Image
@@ -16,7 +20,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,11 +30,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -115,7 +116,7 @@ fun TrimTimeline(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(64.dp)
-                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .background(Brand.Lilac, RoundedCornerShape(12.dp))
                 .pointerInput(safeDuration, trackPx) {
                     detectTapGestures { offset ->
                         val ms = xToMs(offset.x)
@@ -124,7 +125,7 @@ fun TrimTimeline(
                 },
         ) {
             // Filmstrip
-            Row(Modifier.fillMaxWidth().fillMaxHeight()) {
+            Row(Modifier.fillMaxWidth().fillMaxHeight().clip(RoundedCornerShape(12.dp))) {
                 frames.forEach { frame ->
                     Box(
                         Modifier.weight(1f).fillMaxHeight(),
@@ -134,6 +135,7 @@ fun TrimTimeline(
                             Image(
                                 bitmap = it.asImageBitmap(),
                                 contentDescription = null,
+                                contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxWidth().fillMaxHeight(),
                             )
                         }
@@ -146,18 +148,17 @@ fun TrimTimeline(
                 Modifier
                     .width(startDp)
                     .fillMaxHeight()
-                    .background(Color.Black.copy(alpha = scrimAlpha)),
+                    .background(Brand.Ink.copy(alpha = scrimAlpha)),
             )
             Box(
                 Modifier
                     .offset { IntOffset(endDp.roundToPx(), 0) }
                     .width((trackWidth - endDp).coerceAtLeast(0.dp))
                     .fillMaxHeight()
-                    .background(Color.Black.copy(alpha = scrimAlpha)),
+                    .background(Brand.Ink.copy(alpha = scrimAlpha)),
             )
 
             TrimHandle(
-                label = "IN",
                 position = startDp,
                 onDragTo = { x ->
                     val current = liveTrim
@@ -168,7 +169,6 @@ fun TrimTimeline(
             )
 
             TrimHandle(
-                label = "OUT",
                 position = endDp,
                 onDragTo = { x ->
                     val current = liveTrim
@@ -201,11 +201,9 @@ fun TrimTimeline(
  */
 @Composable
 private fun TrimHandle(
-    label: String,
     position: Dp,
     onDragTo: (Float) -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
     var dragging by remember { mutableStateOf(false) }
     var anchorPx by remember { mutableFloatStateOf(0f) }
 
@@ -246,19 +244,10 @@ private fun TrimHandle(
             Modifier
                 .width(HANDLE_BAR_WIDTH)
                 .fillMaxHeight()
-                .background(
-                    if (dragging) colors.primary else colors.onPrimary.copy(alpha = 0.92f),
-                ),
+                .background(if (dragging) Brand.Ink else Brand.Coral, RoundedCornerShape(7.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = if (dragging) colors.onPrimary else colors.primary,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                modifier = Modifier.padding(horizontal = 1.dp),
-            )
+            Box(Modifier.width(3.dp).height(22.dp).background(Brand.Cream, RoundedCornerShape(2.dp)))
         }
     }
 }

@@ -1,5 +1,19 @@
 package com.compressly.ui.screens
 
+import com.compressly.ui.studio.Pill
+import com.compressly.ui.studio.Choices
+import com.compressly.domain.ExportKind
+import com.compressly.ui.studio.knobColors
+import com.compressly.ui.theme.Brand
+import com.compressly.ui.savedText
+import com.compressly.ui.qualityHint
+import com.compressly.ui.blurb
+import com.compressly.ui.labelRes
+import com.compressly.ui.label
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.LocalResources
+import com.compressly.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,7 +79,6 @@ import com.compressly.domain.VideoInfo
 import com.compressly.ui.CompresslyUiState
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import com.compressly.ui.Explain
 import com.compressly.ui.components.InfoTip
 import com.compressly.ui.components.PlayPauseOverlay
 import com.compressly.ui.components.VideoPreview
@@ -84,12 +97,16 @@ fun EditorScreen(
     onToggleDiscordLimit: () -> Unit,
     onSettingsChange: ((EncoderSettings) -> EncoderSettings) -> Unit,
     onNameChange: (String) -> Unit,
+    onKind: (ExportKind) -> Unit,
     onTogglePlay: () -> Unit,
     onPlayingChange: (Boolean) -> Unit,
     onPreviewFailed: () -> Unit,
     onQueue: () -> Unit,
+    onOpenStudio: () -> Unit,
 ) {
     val video = state.editorVideo ?: return
+    val resources = LocalResources.current
+    val original = stringResource(R.string.original)
 
     Scaffold(
         topBar = {
@@ -97,19 +114,25 @@ fun EditorScreen(
                 title = { Text(video.shortName, maxLines = 1) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
+                },
+                actions = {
+                    TextButton(onClick = onOpenStudio) { Text(stringResource(R.string.open_studio)) }
                 },
             )
         },
+        containerColor = Brand.Sky,
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = onQueue,
                 modifier = Modifier.navigationBarsPadding(),
                 shape = AppShapes.pill,
+                containerColor = Brand.Coral,
+                contentColor = Brand.Ink,
                 expanded = true,
                 icon = { Icon(Icons.Filled.Compress, contentDescription = null) },
-                text = { Text(if (state.settings.cannotFit) "Too long for Discord" else "Compress") },
+                text = { Text(stringResource(if (state.settings.cannotFit) R.string.too_long_discord else R.string.compress)) },
             )
         },
     ) { padding ->
@@ -179,14 +202,14 @@ fun EditorScreen(
             }
 
             // ---- Trim -------------------------------------------------------------
-            SectionTitle("Trim")
+            SectionTitle(stringResource(R.string.trim))
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                TimeLabel("In", state.trim.startMs)
-                TimeLabel("Out", state.trim.endMs)
-                TimeLabel("Length", state.trim.durationMs, emphasise = true)
+                TimeLabel(stringResource(R.string.trim_in), state.trim.startMs)
+                TimeLabel(stringResource(R.string.trim_out), state.trim.endMs)
+                TimeLabel(stringResource(R.string.length), state.trim.durationMs, emphasise = true)
             }
 
             TrimTimeline(
@@ -204,18 +227,18 @@ fun EditorScreen(
                     onClick = {
                         onTrimChange(TrimRange(0L, video.durationMs.coerceAtMost(15_000L)))
                     },
-                    label = { Text("First 15s") },
+                    label = { Text(stringResource(R.string.first_15)) },
                 )
                 AssistChip(
                     onClick = { onTrimChange(TrimRange.full(video.durationMs)) },
-                    label = { Text("Whole clip") },
+                    label = { Text(stringResource(R.string.whole_clip)) },
                 )
             }
 
             HorizontalDivider()
 
             // ---- Preset -----------------------------------------------------------
-            SectionTitle("Preset", Explain.PRESET)
+            SectionTitle(stringResource(R.string.preset), stringResource(R.string.help_preset))
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 CompressionPreset.entries.forEachIndexed { index, preset ->
                     SegmentedButton(
@@ -226,7 +249,7 @@ fun EditorScreen(
                             count = CompressionPreset.entries.size,
                         ),
                     ) {
-                        Text(preset.label, maxLines = 1)
+                        Text(stringResource(preset.label()), maxLines = 1)
                     }
                 }
             }
@@ -238,22 +261,25 @@ fun EditorScreen(
                 FilterChip(
                     selected = discordLimit != null,
                     onClick = onToggleDiscordLimit,
-                    label = { Text("Fit Discord (${SizeFit.DISCORD_FREE_BYTES / 1_000_000} MB)") },
+                    label = { Text(stringResource(R.string.fit_discord, 20)) },
                 )
-                InfoTip(title = "Fit Discord", text = Explain.DISCORD)
+                InfoTip(title = stringResource(R.string.fit_discord, 20), text = stringResource(R.string.help_discord))
             }
             Text(
                 when {
-                    discordLimit == null -> state.activePreset.blurb
+                    discordLimit == null -> stringResource(state.activePreset.blurb())
                     state.settings.cannotFit -> {
                         val max = SizeFit.maxDurationMs(
                             discordLimit,
                             withAudio = state.settings.keepAudio && video.hasAudio,
                         )
-                        "Too long to fit. Trim it to ${Format.duration(max)} or less."
+                        stringResource(R.string.too_long_trim_to, Format.duration(max))
                     }
-                    else -> "Quality is set by the size limit: up to " +
-                        "${state.settings.resolution.label} at ${state.settings.videoBitrateKbps} kbps"
+                    else -> stringResource(
+                        R.string.limit_quality,
+                        state.settings.resolution.label,
+                        state.settings.videoBitrateKbps ?: 0,
+                    )
                 },
                 color = if (state.settings.cannotFit) {
                     androidx.compose.material3.MaterialTheme.colorScheme.error
@@ -264,7 +290,7 @@ fun EditorScreen(
             )
 
             // ---- Quality ----------------------------------------------------------
-            SectionTitle("Quality", Explain.CRF)
+            SectionTitle(stringResource(R.string.quality), stringResource(R.string.help_crf))
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -275,10 +301,10 @@ fun EditorScreen(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text("CRF", style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
-                    InfoTip(title = "CRF", text = Explain.CRF)
+                    InfoTip(title = "CRF", text = stringResource(R.string.help_crf))
                 }
                 Text(
-                    if (state.settings.targetBytes != null) "Auto" else "${state.settings.crf}",
+                    if (state.settings.targetBytes != null) stringResource(R.string.auto) else "${state.settings.crf}",
                     fontWeight = FontWeight.Bold,
                 )
             }
@@ -286,46 +312,46 @@ fun EditorScreen(
                 value = state.settings.crf.toFloat(),
                 onValueChange = { value -> onSettingsChange { current -> current.copy(crf = value.toInt()) } },
                 valueRange = 16f..38f,
-                steps = 21,
+                colors = knobColors(),
             )
             Text(
                 if (state.settings.targetBytes != null) {
-                    "Move the slider to go back to manual quality"
+                    stringResource(R.string.slider_manual)
                 } else {
-                    qualityHint(state.settings.crf)
+                    stringResource(qualityHint(state.settings.crf))
                 },
                 style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
             )
 
             // ---- Encoder options --------------------------------------------------
-            SectionTitle("Encoder")
+            SectionTitle(stringResource(R.string.encoder))
             OptionDropdown(
-                label = "Codec",
+                label = stringResource(R.string.codec),
                 value = state.settings.codec.label,
                 options = VideoCodec.entries,
                 optionLabel = { it.label },
                 onSelect = { codec -> onSettingsChange { current -> current.copy(codec = codec) } },
-                help = Explain.CODEC,
+                help = stringResource(R.string.help_codec),
             )
             OptionDropdown(
-                label = "Resolution",
-                value = state.settings.resolution.label,
+                label = stringResource(R.string.resolution),
+                value = if (state.settings.resolution.maxHeight == null) original else state.settings.resolution.label,
                 options = ResolutionOption.entries,
-                optionLabel = { it.label },
+                optionLabel = { if (it.maxHeight == null) original else it.label },
                 // Never offer a cap larger than the source; upscaling only wastes bytes.
                 enabledOptions = ResolutionOption.entries.filter { candidate ->
                     candidate.maxHeight == null || video.height <= candidate.maxHeight
                 },
                 onSelect = { option -> onSettingsChange { current -> current.copy(resolution = option) } },
-                help = Explain.RESOLUTION,
+                help = stringResource(R.string.help_resolution),
             )
             OptionDropdown(
-                label = "Speed",
-                value = state.settings.speed.label,
+                label = stringResource(R.string.encoder_speed),
+                value = stringResource(state.settings.speed.labelRes()),
                 options = SpeedPreset.entries,
-                optionLabel = { it.label },
+                optionLabel = { resources.getString(it.labelRes()) },
                 onSelect = { speed -> onSettingsChange { current -> current.copy(speed = speed) } },
-                help = Explain.SPEED,
+                help = stringResource(R.string.help_speed),
             )
 
             Row(
@@ -339,10 +365,10 @@ fun EditorScreen(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Text(
-                            "Keep audio",
+                            stringResource(R.string.keep_audio),
                             style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
                         )
-                        InfoTip(title = "Audio", text = Explain.AUDIO)
+                        InfoTip(title = stringResource(R.string.sound), text = stringResource(R.string.help_audio))
                     }
                     Text(
                         "${state.settings.audioBitrateKbps} kbps AAC",
@@ -357,19 +383,31 @@ fun EditorScreen(
 
             HorizontalDivider()
 
+            // ---- File type
+            SectionTitle(stringResource(R.string.file_type), stringResource(R.string.help_file_type))
+            Choices {
+                ExportKind.entries.filter { it.isVideo || (it.isSound && video.hasAudio) }.forEach { kind ->
+                    Pill(kind.label, state.kind == kind) { onKind(kind) }
+                }
+            }
+            if (state.kind.isSound) Text(stringResource(R.string.only_sound_note))
+            if (state.kind == ExportKind.WEBM) Text(stringResource(R.string.webm_note))
+
+            HorizontalDivider()
+
             // ---- Output name -----------------------------------------------------
-            SectionTitle("File name")
+            SectionTitle(stringResource(R.string.file_name))
             OutlinedTextField(
                 value = state.outputName,
                 onValueChange = onNameChange,
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                label = { Text("Saved as") },
-                supportingText = { Text("Always saved as .mp4 in Movies/Compressly") },
+                label = { Text(stringResource(R.string.saved_as)) },
+                supportingText = { Text("${state.kind.label}, ${state.kind.folder}/Compressly") },
                 trailingIcon = {
                     if (state.outputName.isNotEmpty()) {
                         IconButton(onClick = { onNameChange("") }) {
-                            Icon(Icons.Filled.Close, contentDescription = "Clear name")
+                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.clear))
                         }
                     }
                 },
@@ -423,15 +461,6 @@ private fun TimeLabel(label: String, ms: Long, emphasise: Boolean = false) {
             fontWeight = if (emphasise) FontWeight.Bold else FontWeight.Normal,
         )
     }
-}
-
-@Composable
-private fun qualityHint(crf: Int): String = when {
-    crf <= 20 -> "Visually lossless \u00B7 large file"
-    crf <= 24 -> "High quality"
-    crf <= 28 -> "Good quality \u00B7 recommended"
-    crf <= 32 -> "Noticeable compression"
-    else -> "Very small file \u00B7 visible artefacts"
 }
 
 @Composable
@@ -505,18 +534,18 @@ private fun EstimateCard(state: CompresslyUiState, video: VideoInfo) {
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
-                        "Estimated result",
+                        stringResource(R.string.estimated_result),
                         style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
-                    InfoTip(title = "Estimated result", text = Explain.ESTIMATE)
+                    InfoTip(title = stringResource(R.string.estimated_result), text = stringResource(R.string.help_estimate))
                 }
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                LabelledValue("Original", Format.bytes(trimmedSource))
-                LabelledValue("Estimated", Format.bytes(state.estimatedBytes))
+                LabelledValue(stringResource(R.string.original), Format.bytes(trimmedSource))
+                LabelledValue(stringResource(R.string.estimated), Format.bytes(state.estimatedBytes))
             }
             if (savings > 0.01f) {
                 Surface(
@@ -524,7 +553,7 @@ private fun EstimateCard(state: CompresslyUiState, video: VideoInfo) {
                     color = androidx.compose.material3.MaterialTheme.colorScheme.primaryContainer,
                 ) {
                     Text(
-                        "About ${Format.saved(savings)}",
+                        savedText(savings),
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                         color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimaryContainer,
                         fontWeight = FontWeight.SemiBold,
@@ -539,7 +568,7 @@ private fun EstimateCard(state: CompresslyUiState, video: VideoInfo) {
                     color = androidx.compose.material3.MaterialTheme.colorScheme.errorContainer,
                 ) {
                     Text(
-                        "This may make the file larger",
+                        stringResource(R.string.may_grow),
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                         color = androidx.compose.material3.MaterialTheme.colorScheme.onErrorContainer,
                         fontWeight = FontWeight.SemiBold,
@@ -547,12 +576,12 @@ private fun EstimateCard(state: CompresslyUiState, video: VideoInfo) {
                     )
                 }
                 Text(
-                    "Raise the CRF, pick a smaller resolution, or pick a lighter preset.",
+                    stringResource(R.string.may_grow_tip),
                     style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
                 )
             }
             Text(
-                "Estimates are approximate. Actual size depends on the clip's content.",
+                stringResource(R.string.estimate_note),
                 style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
             )
         }

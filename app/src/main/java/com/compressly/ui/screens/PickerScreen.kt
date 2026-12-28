@@ -1,5 +1,18 @@
 package com.compressly.ui.screens
 
+import com.compressly.ui.theme.Brand
+import com.compressly.ui.components.squish
+import com.compressly.ui.components.arrive
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.animateColorAsState
+import com.compressly.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +28,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -59,10 +72,10 @@ fun PickerScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text("Choose videos")
+                        Text(stringResource(R.string.choose_videos))
                         if (selectedCount > 0) {
                             Text(
-                                "$selectedCount selected  \u00B7  ${Format.bytes(selectedBytes)}",
+                                stringResource(R.string.selected_count, selectedCount) + "  \u00B7  ${Format.bytes(selectedBytes)}",
                                 style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
                             )
                         }
@@ -70,13 +83,13 @@ fun PickerScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },
                 actions = {
                     if (selectedCount > 0) {
                         androidx.compose.material3.TextButton(onClick = onClearSelection) {
-                            Text("Clear")
+                            Text(stringResource(R.string.clear))
                         }
                     }
                 },
@@ -93,14 +106,14 @@ fun PickerScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            "${Format.bytes(selectedBytes)} selected",
+                            Format.bytes(selectedBytes),
                             style = androidx.compose.material3.MaterialTheme.typography.labelLarge,
                         )
                         FilledTonalButton(
                             onClick = onQueueSelected,
                             shape = AppShapes.pill,
                         ) {
-                            Text("Queue $selectedCount")
+                            Text(stringResource(R.string.compress_count, selectedCount))
                         }
                     }
                 }
@@ -116,8 +129,9 @@ fun PickerScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(state.library, key = { it.uri.toString() }) { video ->
+            itemsIndexed(state.library, key = { _, it -> it.uri.toString() }) { i, video ->
                 PickerCell(
+                    modifier = Modifier.arrive(i),
                     video = video,
                     thumbnails = thumbnails,
                     selected = video.uri in state.selection,
@@ -136,11 +150,17 @@ private fun PickerCell(
     selected: Boolean,
     onToggleSelection: () -> Unit,
     onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    val touch = remember { MutableInteractionSource() }
+    val inset by animateDpAsState(if (selected) 7.dp else 0.dp, spring(0.5f, 500f), label = "inset")
+    val back by animateColorAsState(if (selected) Brand.Coral else Brand.Cream, label = "picked")
     Card(
         onClick = onOpen,
         shape = AppShapes.card,
-        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = back),
+        interactionSource = touch,
+        modifier = modifier.fillMaxWidth().squish(touch),
     ) {
         Box(
             Modifier
@@ -150,7 +170,7 @@ private fun PickerCell(
             VideoPoster(
                 uri = video.uri,
                 strip = thumbnails,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().padding(inset.coerceAtLeast(0.dp)).clip(AppShapes.medium),
             )
 
             // Selection checkbox sits over the poster; tapping it must not open the editor.
@@ -178,14 +198,14 @@ private fun PickerCell(
                         if (selected) {
                             Icon(
                                 Icons.Filled.Check,
-                                contentDescription = "Selected",
+                                contentDescription = stringResource(R.string.selected),
                                 tint = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier.size(16.dp),
                             )
                         } else {
                             Icon(
-                                Icons.Filled.PlayArrow,
-                                contentDescription = "Select",
+                                Icons.Filled.Add,
+                                contentDescription = stringResource(R.string.select),
                                 tint = Color.White,
                                 modifier = Modifier.size(16.dp),
                             )

@@ -1,5 +1,18 @@
 package com.compressly.ui.screens
 
+import com.compressly.ui.theme.Brand
+import com.compressly.ui.components.arrive
+import com.compressly.ui.components.Mascot
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
+import com.compressly.domain.ExportKind
+import com.compressly.ui.savedText
+import com.compressly.ui.etaText
+import androidx.compose.ui.platform.LocalContext
+import com.compressly.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,6 +70,7 @@ fun QueueScreen(
     thumbnails: ThumbnailStrip,
     onBack: () -> Unit,
     onDismiss: (String) -> Unit,
+    onRetry: (String) -> Unit,
     onClearFinished: () -> Unit,
     onShare: (CompressJob) -> Unit,
     onDelete: (CompressJob) -> Unit,
@@ -83,15 +97,15 @@ fun QueueScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text(if (selecting) "Select" else "Queue")
+                        Text(stringResource(if (selecting) R.string.select else R.string.queue))
                         Text(
                             if (selecting) {
-                                "${selectedIds.size} of ${deletable.size} selected"
+                                stringResource(R.string.selected_count, selectedIds.size)
                             } else {
                                 buildString {
                                     val running = state.runningCount
-                                    append(if (running == 0) "Idle" else "$running active")
-                                    if (savedBytes > 0) append("  \u00B7  ${Format.bytes(savedBytes)} saved")
+                                    append(if (running == 0) stringResource(R.string.idle) else stringResource(R.string.active_count, running))
+                                    if (savedBytes > 0) append("  \u00B7  " + stringResource(R.string.saved_amount, Format.bytes(savedBytes)))
                                 }
                             },
                             style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
@@ -102,7 +116,7 @@ fun QueueScreen(
                     IconButton(onClick = { if (selecting) exitSelection() else onBack() }) {
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = if (selecting) "Cancel selection" else "Back",
+                            contentDescription = stringResource(if (selecting) R.string.cancel else R.string.back),
                         )
                     }
                 },
@@ -118,11 +132,11 @@ fun QueueScreen(
                                     }
                                 },
                                 enabled = deletable.isNotEmpty(),
-                            ) { Text(if (selectedIds.size == deletable.size) "None" else "All") }
+                            ) { Text(stringResource(if (selectedIds.size == deletable.size) R.string.none else R.string.all)) }
                         }
 
                         deletable.isNotEmpty() -> {
-                            TextButton(onClick = { selecting = true }) { Text("Select") }
+                            TextButton(onClick = { selecting = true }) { Text(stringResource(R.string.select)) }
                         }
                     }
                 },
@@ -140,9 +154,9 @@ fun QueueScreen(
                     ) {
                         Text(
                             buildString {
-                                append("${selectedIds.size} selected")
+                                append(stringResource(R.string.selected_count, selectedIds.size))
                                 if (selectedBytes > 0) {
-                                    append("  \u00B7  frees ${Format.bytes(selectedBytes)}")
+                                    append("  \u00B7  ${Format.bytes(selectedBytes)}")
                                 }
                             },
                             style = androidx.compose.material3.MaterialTheme.typography.labelLarge,
@@ -156,12 +170,13 @@ fun QueueScreen(
                         ) {
                             Icon(Icons.Filled.Delete, contentDescription = null)
                             Spacer(Modifier.size(8.dp))
-                            Text("Delete")
+                            Text(stringResource(R.string.delete))
                         }
                     }
                 }
             }
         },
+        containerColor = Brand.Sky,
     ) { padding ->
         if (state.jobs.isEmpty()) {
             Box(
@@ -171,13 +186,9 @@ fun QueueScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        Icons.Filled.Check,
-                        contentDescription = null,
-                        modifier = Modifier.size(44.dp),
-                    )
+                    Mascot(Modifier.height(130.dp))
                     Spacer(Modifier.height(12.dp))
-                    Text("Nothing queued yet")
+                    Text(stringResource(R.string.nothing_queued))
                 }
             }
             return@Scaffold
@@ -190,8 +201,9 @@ fun QueueScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            items(state.jobs, key = { it.id }) { job ->
+            itemsIndexed(state.jobs, key = { _, it -> it.id }) { i, job ->
                 QueueCard(
+                    modifier = Modifier.animateItem().arrive(i),
                     job = job,
                     thumbnails = thumbnails,
                     selecting = selecting && job.status.isTerminal,
@@ -206,9 +218,14 @@ fun QueueScreen(
                     onShare = { onShare(job) },
                     onDelete = { onDelete(job) },
                     onDismiss = { onDismiss(job.id) },
+                    onRetry = { onRetry(job.id) },
                 )
             }
-            item { Spacer(Modifier.height(24.dp)) }
+            item(key = "mascot") {
+                Box(Modifier.animateItem().fillMaxWidth().padding(vertical = 28.dp), Alignment.Center) {
+                    Mascot(Modifier.height(104.dp), cheer = completed.size, worried = state.jobs.lastOrNull { it.status.isTerminal }?.status == JobStatus.FAILED)
+                }
+            }
         }
     }
 }
@@ -223,12 +240,14 @@ private fun QueueCard(
     onShare: () -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val selectable = job.status.isTerminal
 
     Card(
         onClick = { if (selectable) onToggleSelect() },
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().animateContentSize(),
         shape = AppShapes.cardLarge,
         colors = if (selected) {
             CardDefaults.cardColors(
@@ -259,19 +278,20 @@ Column(Modifier.weight(1f)) {
                         maxLines = 1,
                     )
                     Text(
-                        "${Format.duration(job.trim.durationMs)}  \u00B7  ${job.settings.codec.shortLabel}  \u00B7  ${job.settings.resolution.shortLabel}",
+                        if (!job.kind.isVideo) "${Format.duration(job.trim.durationMs)}  \u00B7  ${job.kind.label}"
+                        else "${Format.duration(job.trim.durationMs)}  \u00B7  ${if (job.kind == ExportKind.WEBM) "VP9" else job.settings.codec.shortLabel}  \u00B7  ${if (job.settings.resolution.maxHeight == null) stringResource(R.string.original) else job.settings.resolution.shortLabel}",
                         style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
                     )
                     if (job.status == JobStatus.COMPLETED && job.result != null) {
                         Text(
-                            "Saved as ${job.result.displayName}",
+                            stringResource(R.string.saved_as_name, job.result.displayName),
                             style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
                             color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
                         )
                     }
 if (job.trim.startMs > 0) {
                         Text(
-                            "trimmed from ${Format.duration(job.trim.startMs)}",
+                            stringResource(R.string.trimmed_from, Format.duration(job.trim.startMs)),
                             style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
                         )
                     }
@@ -280,8 +300,9 @@ if (job.trim.startMs > 0) {
 
             when (job.status) {
                 JobStatus.RUNNING -> {
+                    val shown by animateFloatAsState(job.progress, tween(500), label = "progress")
                     LinearProgressIndicator(
-                        progress = { job.progress },
+                        progress = { shown },
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Row(
@@ -293,7 +314,7 @@ if (job.trim.startMs > 0) {
                             style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
                         )
                         Text(
-                            Format.eta(job.etaSeconds),
+                            etaText(LocalContext.current, job.etaSeconds).orEmpty(),
                             style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
                         )
                     }
@@ -316,7 +337,7 @@ if (job.trim.startMs > 0) {
                             )
                             if (job.savedFraction > 0f) {
                                 Text(
-                                    "${Format.saved(job.savedFraction)}  \u00B7  saved ${Format.bytes(job.savedBytes)}",
+                                    savedText(job.savedFraction),
                                     style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
                                     color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
                                 )
@@ -327,13 +348,13 @@ if (job.trim.startMs > 0) {
                                 onClick = onShare,
                                 shape = AppShapes.circle,
                             ) {
-                                Icon(Icons.Filled.Share, contentDescription = "Share")
+                                Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.share))
                             }
                             FilledTonalIconButton(
                                 onClick = onDelete,
                                 shape = AppShapes.circle,
                             ) {
-                                Icon(Icons.Filled.Delete, contentDescription = "Delete")
+                                Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.delete))
                             }
                         }
                     }
@@ -341,27 +362,33 @@ if (job.trim.startMs > 0) {
 
                 JobStatus.FAILED -> {
                     Text(
-                        job.error ?: "Failed",
+                        job.error ?: stringResource(R.string.failed),
                         color = androidx.compose.material3.MaterialTheme.colorScheme.error,
                         style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
                     )
-                    TextButton(onClick = onDismiss) { Text("Dismiss") }
+                    Row {
+                        TextButton(onClick = onRetry) { Text(stringResource(R.string.try_again)) }
+                        TextButton(onClick = onDismiss) { Text(stringResource(R.string.dismiss)) }
+                    }
                 }
 
                 JobStatus.CANCELLED -> {
                     Text(
-                        "Cancelled",
+                        stringResource(R.string.cancelled),
                         style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
                     )
-                    TextButton(onClick = onDismiss) { Text("Dismiss") }
+                    Row {
+                        TextButton(onClick = onRetry) { Text(stringResource(R.string.try_again)) }
+                        TextButton(onClick = onDismiss) { Text(stringResource(R.string.dismiss)) }
+                    }
                 }
 
                 JobStatus.QUEUED -> {
                     Text(
-                        "Waiting in queue",
+                        stringResource(R.string.waiting),
                         style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
                     )
-                    TextButton(onClick = onDismiss) { Text("Remove") }
+                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.remove)) }
                 }
             }
         }

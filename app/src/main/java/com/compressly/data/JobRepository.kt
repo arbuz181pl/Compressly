@@ -1,7 +1,9 @@
 package com.compressly.data
 
+import com.compressly.domain.ExportKind
 import com.compressly.domain.CompressJob
 import com.compressly.domain.CompressResult
+import com.compressly.domain.EditProject
 import com.compressly.domain.EncoderSettings
 import com.compressly.domain.JobStatus
 import com.compressly.domain.OutputNaming
@@ -33,6 +35,9 @@ object JobRepository {
             OutputNaming.defaultFor(video.displayName) + "-compressed",
             video.displayName,
         ),
+        project: EditProject? = null,
+        projectFps: Double = 30.0,
+        kind: ExportKind = ExportKind.MP4,
     ): CompressJob {
         val job = CompressJob(
             id = UUID.randomUUID().toString(),
@@ -41,6 +46,9 @@ object JobRepository {
             settings = settings,
             outputName = outputName,
             trimmedSourceBytes = trimmedSourceBytes,
+            project = project,
+            projectFps = projectFps,
+            kind = kind,
         )
         _jobs.update { it + job }
         return job
@@ -69,6 +77,12 @@ object JobRepository {
 
     fun markFailed(id: String, error: String) =
         mutate(id) { it.copy(status = JobStatus.FAILED, error = error, etaSeconds = null) }
+
+    /** Puts a failed or cancelled job back in line. */
+    fun retry(id: String) = mutate(id) {
+        if (it.status != JobStatus.FAILED && it.status != JobStatus.CANCELLED) it
+        else it.copy(status = JobStatus.QUEUED, progress = 0f, error = null, etaSeconds = null)
+    }
 
     fun markCancelled(id: String) =
         mutate(id) { it.copy(status = JobStatus.CANCELLED, etaSeconds = null) }

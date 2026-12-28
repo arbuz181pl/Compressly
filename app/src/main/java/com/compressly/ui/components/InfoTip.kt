@@ -1,5 +1,7 @@
 package com.compressly.ui.components
 
+import com.compressly.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
@@ -37,7 +39,7 @@ fun InfoTip(
     ) {
         Icon(
             imageVector = Icons.Outlined.Info,
-            contentDescription = "About $title",
+            contentDescription = stringResource(R.string.about_x, title),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(18.dp),
         )
@@ -49,7 +51,7 @@ fun InfoTip(
             title = { Text(title) },
             text = { Text(text) },
             confirmButton = {
-                TextButton(onClick = { showing = false }) { Text("Got it") }
+                TextButton(onClick = { showing = false }) { Text(stringResource(R.string.got_it)) }
             },
         )
     }

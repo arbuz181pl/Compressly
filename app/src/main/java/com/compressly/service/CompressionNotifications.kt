@@ -1,5 +1,6 @@
 package com.compressly.service
 
+import com.compressly.ui.etaText
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -10,8 +11,6 @@ import androidx.core.app.NotificationCompat
 import com.compressly.MainActivity
 import com.compressly.R
 import com.compressly.core.Format
-import com.compressly.data.JobRepository
-import com.compressly.domain.JobStatus
 
 /** Builds the progress notification shown while jobs are running. */
 object CompressionNotifications {
@@ -30,10 +29,10 @@ object CompressionNotifications {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "Compression progress",
+            context.getString(R.string.channel_name),
             NotificationManager.IMPORTANCE_LOW,
         ).apply {
-            description = "Shows progress while videos are being compressed"
+            description = context.getString(R.string.channel_text)
             setShowBadge(false)
             enableVibration(false)
         }
@@ -52,20 +51,20 @@ object CompressionNotifications {
     ): Notification {
         val title = when {
             done > 0 && running == 0 && queued == 0 ->
-                if (savedBytes > 0) "Saved ${Format.bytes(savedBytes)}" else "Finished"
+                if (savedBytes > 0) context.getString(R.string.saved_amount, Format.bytes(savedBytes)) else context.getString(R.string.finished)
 
-            currentName != null -> "Compressing ${currentName.take(28)}"
+            currentName != null -> context.getString(R.string.compressing_name, currentName.take(28))
 
-            else -> "Preparing to compress"
+            else -> context.getString(R.string.preparing)
         }
 
         val text = when {
-            running == 0 && queued > 0 -> "$queued waiting"
+            running == 0 && queued > 0 -> context.getString(R.string.waiting_count, queued)
             else -> buildString {
                 append(Format.percent(fraction))
-                if (done > 0) append("  \u00B7  $done done")
-                val eta = Format.eta(etaSeconds)
-                if (eta != "--") append("  \u00B7  $eta")
+                if (done > 0) append("  \u00B7  " + context.getString(R.string.done_count, done))
+                val eta = etaText(context, etaSeconds)
+                if (eta != null) append("  \u00B7  $eta")
             }
         }
 
@@ -91,14 +90,14 @@ object CompressionNotifications {
         if (running > 0) {
             builder.addAction(
                 0,
-                "Cancel this",
+                context.getString(R.string.cancel),
                 servicePendingIntent(context, CompressionService.ACTION_CANCEL_CURRENT, REQUEST_CANCEL),
             )
         }
         if (running > 0 || queued > 0) {
             builder.addAction(
                 0,
-                "Cancel all",
+                context.getString(R.string.cancel_all),
                 servicePendingIntent(context, CompressionService.ACTION_CANCEL_ALL, REQUEST_CANCEL_ALL),
             )
         }
@@ -113,12 +112,4 @@ object CompressionNotifications {
             Intent(context, CompressionService::class.java).setAction(action),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-
-    /** Summary of the whole batch, for the queue screen header. */
-    fun describeQueue(): String = run {
-        val jobs = JobRepository.jobs.value
-        val running = jobs.count { it.status == JobStatus.RUNNING }
-        val queued = jobs.count { it.status == JobStatus.QUEUED }
-        "$running running, $queued waiting"
-    }
 }

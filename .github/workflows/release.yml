@@ -89,6 +89,7 @@ jobs:
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
+          mkdir -p keystore
           echo "$KEYSTORE_B64" | base64 --decode > keystore/release.jks
           cat > keystore.properties <<EOF
           storeFile=keystore/release.jks
@@ -172,7 +173,9 @@ jobs:
             echo "::error::Could not locate aapt2 under $ANDROID_HOME/build-tools"
             exit 1
           fi
-          actual="$("$aapt2" dump badging "dist/Compressly-$VERSION_NAME.apk" | head -1)"
+          # Read everything first: piping into head can kill aapt2 and trip pipefail.
+          badging="$("$aapt2" dump badging "dist/Compressly-$VERSION_NAME.apk")"
+          actual="${badging%%$'\n'*}"
           echo "$actual"
           echo "$actual" | grep -q "versionName='$VERSION_NAME'" || {
             echo "::error::APK versionName does not match $VERSION_NAME"; exit 1; }
@@ -187,13 +190,13 @@ jobs:
           PRERELEASE: ${{ inputs.prerelease }}
         run: |
           set -euo pipefail
-          flags="--title Compressly $VERSION_NAME --generate-notes"
-          if [ "$PRERELEASE" = "true" ]; then flags="$flags --prerelease"; fi
+          flags=(--title "Compressly $VERSION_NAME" --generate-notes)
+          if [ "$PRERELEASE" = "true" ]; then flags+=(--prerelease); fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             # Tag already exists: replace its assets instead of failing.
             gh release upload "$TAG" dist/* --clobber
           else
-            gh release create "$TAG" dist/* $flags
+            gh release create "$TAG" dist/* "${flags[@]}"
           fi
 
       - name: Upload APK as workflow artifact

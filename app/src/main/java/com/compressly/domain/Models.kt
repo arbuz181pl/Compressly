@@ -186,9 +186,14 @@ data class CompressJob(
     val error: String? = null,
     /** Source byte size after trimming; the baseline for the savings calculation. */
     val trimmedSourceBytes: Long = video.sizeBytes,
+    /** Set for studio exports; [video] and [trim] then only describe the job in lists. */
+    val project: EditProject? = null,
+    val projectFps: Double = 30.0,
+    val kind: ExportKind = ExportKind.MP4,
 ) {
+    /** 0 when there is no fair comparison: photos, or a sound or GIF made from a video. */
     val savedBytes: Long
-        get() = result?.let { trimmedSourceBytes - it.sizeBytes } ?: 0L
+        get() = if (trimmedSourceBytes <= 0L) 0L else result?.let { trimmedSourceBytes - it.sizeBytes } ?: 0L
 
     val savedFraction: Float
         get() = if (result == null || trimmedSourceBytes <= 0L) 0f

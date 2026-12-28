@@ -1,93 +1,110 @@
 package com.compressly.ui.theme
 
-import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
+import com.compressly.R
 
-// Brand fallback, used when the device cannot provide dynamic color (pre-Android 12).
-private val BrandGreen = Color(0xFF1B6B4F)
-private val BrandGreenDark = Color(0xFF8AD9B6)
-private val BrandAmber = Color(0xFF7A5900)
-private val BrandAmberDark = Color(0xFFF2C14E)
+/** The Compressly palette, shared with the website in docs/. */
+object Brand {
+    val Yellow = Color(0xFFFFD02E)
+    val Ink = Color(0xFF2A1640)
+    val Coral = Color(0xFFFF6B57)
+    val Sky = Color(0xFF8ED8FF)
+    val Cream = Color(0xFFFFFDF6)
+    val Lilac = Color(0xFFE9E1F0)
+}
 
-private val LightScheme = lightColorScheme(
-    primary = BrandGreen,
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFA6F2CE),
-    onPrimaryContainer = Color(0xFF002114),
-    secondary = Color(0xFF4C6358),
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFFCFE9DA),
-    onSecondaryContainer = Color(0xFF092017),
-    tertiary = BrandAmber,
-    onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFFFDF9B),
-    onTertiaryContainer = Color(0xFF261A00),
-    background = Color(0xFFFBFDF8),
-    onBackground = Color(0xFF191C1A),
-    surface = Color(0xFFFBFDF8),
-    onSurface = Color(0xFF191C1A),
-    surfaceVariant = Color(0xFFDCE5DC),
-    onSurfaceVariant = Color(0xFF404943),
-    outline = Color(0xFF707973),
+// One bright scheme for every phone: the look is the brand, so it ignores wallpaper colours
+// and dark mode.
+private val Scheme = lightColorScheme(
+    primary = Brand.Ink,
+    onPrimary = Brand.Cream,
+    primaryContainer = Brand.Coral,
+    onPrimaryContainer = Brand.Ink,
+    secondary = Brand.Ink,
+    onSecondary = Brand.Cream,
+    secondaryContainer = Brand.Sky,
+    onSecondaryContainer = Brand.Ink,
+    tertiary = Brand.Coral,
+    onTertiary = Brand.Ink,
+    tertiaryContainer = Brand.Yellow,
+    onTertiaryContainer = Brand.Ink,
+    background = Brand.Yellow,
+    onBackground = Brand.Ink,
+    surface = Brand.Yellow,
+    onSurface = Brand.Ink,
+    surfaceVariant = Brand.Lilac,
+    onSurfaceVariant = Color(0xFF55416B),
+    surfaceTint = Brand.Cream,
+    surfaceBright = Brand.Cream,
+    surfaceDim = Brand.Lilac,
+    surfaceContainerLowest = Brand.Cream,
+    surfaceContainerLow = Brand.Cream,
+    surfaceContainer = Brand.Cream,
+    surfaceContainerHigh = Brand.Cream,
+    surfaceContainerHighest = Brand.Cream,
+    outline = Color(0xFF6E5A85),
+    outlineVariant = Color(0xFFD6C9E2),
+    error = Color(0xFFA81530),
+    onError = Brand.Cream,
+    errorContainer = Color(0xFFFFC9C2),
+    onErrorContainer = Color(0xFF5C0A1A),
 )
 
-private val DarkScheme = darkColorScheme(
-    primary = BrandGreenDark,
-    onPrimary = Color(0xFF003826),
-    primaryContainer = Color(0xFF005236),
-    onPrimaryContainer = Color(0xFFA6F2CE),
-    secondary = Color(0xFFB3CCBE),
-    onSecondary = Color(0xFF1F352A),
-    secondaryContainer = Color(0xFF354B40),
-    onSecondaryContainer = Color(0xFFCFE9DA),
-    tertiary = BrandAmberDark,
-    onTertiary = Color(0xFF412D00),
-    tertiaryContainer = Color(0xFF5D4200),
-    onTertiaryContainer = Color(0xFFFFDF9B),
-    background = Color(0xFF111412),
-    onBackground = Color(0xFFE1E3DE),
-    surface = Color(0xFF111412),
-    onSurface = Color(0xFFE1E3DE),
-    surfaceVariant = Color(0xFF404943),
-    onSurfaceVariant = Color(0xFFC0C9C2),
-    outline = Color(0xFF8A938C),
+@OptIn(ExperimentalTextApi::class)
+private fun fredoka(weight: Int) = Font(
+    R.font.fredoka,
+    weight = FontWeight(weight),
+    variationSettings = FontVariation.Settings(FontVariation.weight(weight)),
 )
 
+private val Fredoka = FontFamily(fredoka(400), fredoka(500), fredoka(600), fredoka(700))
+
+private val Type = Typography().run {
+    fun TextStyle.brand(weight: FontWeight) = copy(fontFamily = Fredoka, fontWeight = weight)
+    Typography(
+        displayLarge = displayLarge.brand(FontWeight.Bold),
+        displayMedium = displayMedium.brand(FontWeight.Bold),
+        displaySmall = displaySmall.brand(FontWeight.Bold),
+        headlineLarge = headlineLarge.brand(FontWeight.Bold),
+        headlineMedium = headlineMedium.brand(FontWeight.Bold),
+        headlineSmall = headlineSmall.brand(FontWeight.Bold),
+        titleLarge = titleLarge.brand(FontWeight.SemiBold),
+        titleMedium = titleMedium.brand(FontWeight.SemiBold),
+        titleSmall = titleSmall.brand(FontWeight.SemiBold),
+        bodyLarge = bodyLarge.brand(FontWeight.Medium),
+        bodyMedium = bodyMedium.brand(FontWeight.Medium),
+        bodySmall = bodySmall.brand(FontWeight.Medium),
+        labelLarge = labelLarge.brand(FontWeight.SemiBold),
+        labelMedium = labelMedium.brand(FontWeight.SemiBold),
+        labelSmall = labelSmall.brand(FontWeight.SemiBold),
+    )
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun CompresslyTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    /** Material You wallpaper colours on Android 12+. */
-    dynamicColor: Boolean = true,
-    content: @Composable () -> Unit,
-) {
-    val context = LocalContext.current
-    val colorScheme: ColorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-
-        darkTheme -> DarkScheme
-        else -> LightScheme
-    }
-
+fun CompresslyTheme(content: @Composable () -> Unit) {
     MaterialExpressiveTheme(
-        colorScheme = colorScheme,
-        // The expressive motion scheme is Material's recommended motion for prominent UI and
-        // hero interactions: springier, more physical transitions.
+        colorScheme = Scheme,
         motionScheme = MotionScheme.expressive(),
         shapes = Shapes(),
-        typography = Typography(),
-        content = content,
-    )
+        typography = Type,
+    ) {
+        // Text outside any surface would otherwise fall back to plain black.
+        CompositionLocalProvider(LocalContentColor provides Brand.Ink, content = content)
+    }
 }

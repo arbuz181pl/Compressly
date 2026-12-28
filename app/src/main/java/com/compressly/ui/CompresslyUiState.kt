@@ -1,5 +1,6 @@
 package com.compressly.ui
 
+import com.compressly.domain.ExportKind
 import android.net.Uri
 import com.compressly.domain.CompressJob
 import com.compressly.domain.CompressionPreset
@@ -10,7 +11,7 @@ import com.compressly.domain.TrimRange
 import com.compressly.domain.VideoCodec
 import com.compressly.domain.VideoInfo
 
-enum class Screen { HOME, PICKER, EDITOR, QUEUE }
+enum class Screen { HOME, PICKER, EDITOR, STUDIO, QUEUE }
 
 data class CompresslyUiState(
     val screen: Screen = Screen.HOME,
@@ -33,7 +34,9 @@ data class CompresslyUiState(
     val activePreset: CompressionPreset = CompressionPreset.BALANCED,
     val estimatedBytes: Long = 0L,
     val editorFrameRate: Double = 30.0,
-    /** Editable output filename, without the `.mp4` suffix. */
+    /** File type to save as. */
+    val kind: ExportKind = ExportKind.MP4,
+    /** Editable output filename, without its extension. */
     val outputName: String = "",
     /** Set when the device cannot play this file; the editor falls back to a still frame. */
     val previewFailed: Boolean = false,

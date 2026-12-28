@@ -1,5 +1,7 @@
 package com.compressly.ui.components
 
+import com.compressly.R
+import androidx.compose.ui.res.stringResource
 import android.view.ViewGroup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -198,7 +200,7 @@ fun PlayPauseOverlay(
             ) {
                 Icon(
                     Icons.Filled.PlayArrow,
-                    contentDescription = "Play preview",
+                    contentDescription = stringResource(R.string.play),
                     tint = Color.White,
                     modifier = Modifier.size(40.dp),
                 )

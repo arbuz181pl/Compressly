@@ -26,3 +26,7 @@ Thumbs.db
 
 # Logs
 *.log
+.kotlin/
+
+# Windows program
+windows/build/

@@ -14,6 +14,12 @@ import kotlin.math.roundToInt
  */
 object SizeEstimator {
 
+    /** Size of a file with sound only. WAV is not compressed at all. */
+    fun soundBytes(kind: ExportKind, settings: EncoderSettings, durationMs: Long): Long {
+        val kbps = if (kind == ExportKind.WAV) 1411L else settings.audioBitrateKbps.toLong()
+        return kbps * durationMs / 8
+    }
+
     private const val BPP_AT_CRF_23 = 0.080
     private const val ASSUMED_FPS = 30.0
 
