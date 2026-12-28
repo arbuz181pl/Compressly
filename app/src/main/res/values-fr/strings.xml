@@ -247,4 +247,8 @@
     <string name="results_channel_text">Vous prévient quand une vidéo est enregistrée</string>
     <string name="problems_channel">Problèmes</string>
     <string name="problems_channel_text">Vous prévient si une vidéo n’a pas pu être enregistrée</string>
+    <string name="settings">Réglages</string>
+    <string name="vibration">Vibration</string>
+    <string name="vibration_off">Désactivée</string>
+    <string name="vibration_note">Déplacez le curseur pour sentir chaque intensité. Si vous ne sentez rien, vérifiez la vibration tactile dans les réglages du téléphone.</string>
 </resources>

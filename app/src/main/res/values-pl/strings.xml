@@ -247,4 +247,8 @@
     <string name="results_channel_text">Informuje, gdy film się zapisze</string>
     <string name="problems_channel">Problemy</string>
     <string name="problems_channel_text">Informuje, gdy film się nie zapisze</string>
+    <string name="settings">Ustawienia</string>
+    <string name="vibration">Wibracje</string>
+    <string name="vibration_off">Wyłączone</string>
+    <string name="vibration_note">Przesuń suwak, aby poczuć każdą moc. Jeśli nic nie czujesz, sprawdź wibracje dotyku w ustawieniach telefonu.</string>
 </resources>

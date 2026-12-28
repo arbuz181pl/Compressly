@@ -43,7 +43,7 @@ android {
         // Overridable from the command line / CI:
         //   ./gradlew assembleRelease -PversionName=1.0.1 -PversionCode=10001
         // The committed values are the fallback for local builds.
-        versionName = providers.gradleProperty("versionName").getOrElse("1.2.0")
+        versionName = providers.gradleProperty("versionName").getOrElse("1.3.0")
         versionCode = providers.gradleProperty("versionCode").getOrElse("1").toInt()
 
         // ffmpeg-kit ships arm64-v8a and x86_64 only, and its native libs dominate the APK.

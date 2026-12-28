@@ -247,4 +247,8 @@
     <string name="results_channel_text">Avisa quando um vídeo é salvo</string>
     <string name="problems_channel">Problemas</string>
     <string name="problems_channel_text">Avisa quando um vídeo não foi salvo</string>
+    <string name="settings">Configurações</string>
+    <string name="vibration">Vibração</string>
+    <string name="vibration_off">Desligada</string>
+    <string name="vibration_note">Mova o controle para sentir cada intensidade. Se não sentir nada, confira a vibração ao toque nas configurações do celular.</string>
 </resources>

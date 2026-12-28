@@ -27,6 +27,7 @@ import com.compressly.domain.Backdrop
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
+import android.os.SystemClock
 import android.view.TextureView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -74,6 +75,7 @@ import com.compressly.domain.ClipItem
 import com.compressly.domain.ColorAdjust
 import com.compressly.domain.EditProject
 import com.compressly.domain.SoundItem
+import com.compressly.domain.SoundSync
 import com.compressly.domain.TextItem
 import com.compressly.engine.ProjectArgs
 import kotlinx.coroutines.delay
@@ -85,8 +87,11 @@ import kotlin.math.roundToLong
 
 private const val TICK_MS = 33L
 
-/** How far an extra sound may drift from the picture before it is pulled back. */
-private const val MAX_DRIFT_MS = 140L
+/** Sounds and layers get ready this long before they start. */
+private const val READY_MS = 1500L
+
+/** A shorter pause of the picture, as at a cut, does not interrupt the sounds. */
+private const val HICCUP_MS = 400L
 
 /** Plays the project as it will be exported: clips, colours, texts and extra sounds. */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
@@ -192,7 +197,10 @@ fun StudioPreview(
         }
         if (player.playerError != null) player.prepare()
         seekTo(livePlayhead)
+        // Buffered first, so the sounds start together with the picture.
+        sounds.sync(liveProject, livePlayhead, playing = false)
         player.play()
+        var lastReady = SystemClock.elapsedRealtime()
         while (true) {
             val p = liveProject
             if (player.playbackState == Player.STATE_ENDED) {
@@ -204,8 +212,9 @@ fun StudioPreview(
                 val index = player.currentMediaItemIndex.coerceIn(0, p.clips.lastIndex)
                 val now = p.startOf(index) + (player.currentPosition / p.clips[index].speed).roundToLong()
                 onPosition(now)
+                lastReady = SystemClock.elapsedRealtime()
                 if (liveMuted) sounds.pause() else sounds.sync(p, now)
-            } else {
+            } else if (SystemClock.elapsedRealtime() - lastReady > HICCUP_MS) {
                 sounds.pause()
             }
             delay(TICK_MS)
@@ -285,7 +294,7 @@ fun StudioPreview(
             project.layers.forEach { layer ->
                 val end = layer.endMs(project.durationMs)
                 // Composed a little early, so the player is ready when its turn comes.
-                if (state.playheadMs in layer.startMs - 1500..end) {
+                if (state.playheadMs in layer.startMs - READY_MS..end) {
                     key(layer.id) {
                         LayerView(layer, state, w, h, onSelect, onMoveLayer, onMoveEnd)
                     }
@@ -477,10 +486,11 @@ private fun LayerView(
     }
     DisposableEffect(player) { onDispose { player.release() } }
     val at = state.playheadMs - layer.startMs
+    val sync = remember(player) { SoundSync() }
     LaunchedEffect(player, state.playing, at) {
         if (state.playing && at >= 0) {
-            if (abs(player.currentPosition - at) > MAX_DRIFT_MS * 2) player.seekTo(at)
-            if (!player.isPlaying) player.play()
+            player.follow(sync, at)
+            player.play()
         } else {
             player.pause()
             player.seekTo(at.coerceAtLeast(0L))
@@ -510,6 +520,17 @@ private fun LayerView(
                 }
             },
     )
+}
+
+/** Stays with the picture; while the player is still loading, there is nothing to correct. */
+private fun ExoPlayer.follow(sync: SoundSync, want: Long, loopMs: Long = 0L) {
+    // Moved back after it had already finished.
+    if (playbackState == Player.STATE_ENDED && want < currentPosition - SoundSync.JUMP_MS) return seekTo(want)
+    if (playbackState != Player.STATE_READY) return
+    when (val step = sync.step(currentPosition, want, SystemClock.elapsedRealtime(), loopMs)) {
+        is SoundSync.Step.Seek -> seekTo(step.ms)
+        is SoundSync.Step.Speed -> if (playbackParameters.speed != step.value) setPlaybackSpeed(step.value)
+    }
 }
 
 private fun fadeAmount(p: EditProject, ms: Long): Float {
@@ -544,34 +565,50 @@ private fun ColorAdjust.values(): FloatArray? {
 /** One small audio player per extra sound, kept in step with the picture. */
 private class SoundPlayers(private val context: android.content.Context) {
 
-    private class Entry(val player: ExoPlayer, val source: Any)
+    private class Entry(val player: ExoPlayer, val source: Any) {
+        val sync = SoundSync()
+        /** Where the waiting player was last put. */
+        var parkedAt = -1L
+    }
 
     private val entries = mutableMapOf<String, Entry>()
 
-    fun sync(project: EditProject, now: Long) {
+    fun sync(project: EditProject, now: Long, playing: Boolean = true) {
         val gone = entries.keys - project.sounds.map { it.id }.toSet()
         gone.forEach { entries.remove(it)?.player?.release() }
 
         project.sounds.forEach { sound ->
             val length = sound.lengthMs(project.durationMs)
             val at = now - sound.startMs
-            if (at !in 0 until length || sound.volume <= 0f) {
+            if (at !in -READY_MS until length || sound.volume <= 0f) {
                 entries[sound.id]?.player?.pause()
                 return@forEach
             }
-            val player = playerFor(sound)
-            val want = if (sound.loop) at % sound.trim.durationMs.coerceAtLeast(1L) else at
-            if (player.playbackState == Player.STATE_READY && abs(player.currentPosition - want) > MAX_DRIFT_MS) {
-                player.seekTo(want)
+            val entry = entryFor(sound)
+            val player = entry.player
+            val cycle = if (sound.loop) sound.trim.durationMs.coerceAtLeast(1L) else 0L
+            val from = at.coerceAtLeast(0L)
+            val want = if (cycle > 0L) from % cycle else from
+            if (at < 0 || !playing) {
+                // Waits at its first moment with the sound already loaded.
+                player.pause()
+                if (entry.parkedAt != want) {
+                    entry.parkedAt = want
+                    player.setPlaybackSpeed(1f)
+                    player.seekTo(want)
+                }
+                return@forEach
             }
-            if (!player.isPlaying) player.play()
+            entry.parkedAt = -1L
+            player.follow(entry.sync, want, cycle)
+            player.play()
             player.volume = (sound.volume * sound.fadeAt(at, length)).coerceIn(0f, 1f)
         }
     }
 
-    private fun playerFor(sound: SoundItem): ExoPlayer {
+    private fun entryFor(sound: SoundItem): Entry {
         val source = Triple(sound.uri, sound.trim, sound.loop)
-        entries[sound.id]?.let { if (it.source == source) return it.player else it.player.release() }
+        entries[sound.id]?.let { if (it.source == source) return it else it.player.release() }
         val player = ExoPlayer.Builder(context).build().apply {
             // The sound may come from a video; its picture is not needed.
             trackSelectionParameters = trackSelectionParameters.buildUpon()
@@ -587,8 +624,7 @@ private class SoundPlayers(private val context: android.content.Context) {
             repeatMode = if (sound.loop) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
             prepare()
         }
-        entries[sound.id] = Entry(player, source)
-        return player
+        return Entry(player, source).also { entries[sound.id] = it }
     }
 
     fun pause() = entries.values.forEach { it.player.pause() }

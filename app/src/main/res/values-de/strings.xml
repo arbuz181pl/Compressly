@@ -247,4 +247,8 @@
     <string name="results_channel_text">Meldet, wenn ein Video gespeichert ist</string>
     <string name="problems_channel">Probleme</string>
     <string name="problems_channel_text">Meldet, wenn ein Video nicht gespeichert wurde</string>
+    <string name="settings">Einstellungen</string>
+    <string name="vibration">Vibration</string>
+    <string name="vibration_off">Aus</string>
+    <string name="vibration_note">Bewege den Regler, um jede Stärke zu spüren. Spürst du nichts, prüfe die Berührungsvibration in den Telefoneinstellungen.</string>
 </resources>

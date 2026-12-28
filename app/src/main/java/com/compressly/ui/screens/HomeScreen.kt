@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Compress
 import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -49,6 +50,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -101,6 +103,8 @@ fun HomeScreen(
             onMessageShown()
         }
     }
+    var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    if (settingsOpen) SettingsSheet(onClose = { settingsOpen = false })
     val finished = state.jobs.filter { it.status.isTerminal }
     val active = state.jobs.filter { !it.status.isTerminal }
     val savedBytes = state.jobs.sumOf { if (it.status == JobStatus.COMPLETED) it.savedBytes else 0L }
@@ -115,6 +119,9 @@ fun HomeScreen(
                     Text("Compressly", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
                     if (state.hasQueue) TextButton(onClick = onOpenQueue) { Text(stringResource(R.string.queue)) }
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) LanguageMenu(context)
+                    IconButton(onClick = { settingsOpen = true }) {
+                        Icon(Icons.Filled.Settings, stringResource(R.string.settings))
+                    }
                 }
             }
             item {

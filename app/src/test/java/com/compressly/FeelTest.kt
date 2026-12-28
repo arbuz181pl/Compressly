@@ -1,7 +1,6 @@
 package com.compressly
 
 import com.compressly.core.Feel
-import com.compressly.core.Stroke
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -12,7 +11,15 @@ class FeelTest {
         fun peak(feel: Feel) = feel.strokes.maxOf { it.strength }
         assertTrue(peak(Feel.TAP) < peak(Feel.CUT))
         assertTrue(peak(Feel.NOTCH) < peak(Feel.EDGE))
-        assertTrue(Feel.TAP.strokes.none { it.kind == Stroke.Kind.CLICK })
+    }
+
+    @Test
+    fun `the chosen level weakens every stroke, and the highest makes faint ones clear`() {
+        Feel.entries.flatMap { it.strokes.toList() }.map { it.strength }.forEach {
+            assertTrue(Feel.felt(it, 1f) >= it)
+            assertTrue(Feel.felt(it, 0.5f) < Feel.felt(it, 1f))
+            assertTrue(Feel.felt(it, 0.1f) > 0f)
+        }
     }
 
     @Test

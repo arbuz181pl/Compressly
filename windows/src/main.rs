@@ -14,7 +14,7 @@ use tao::{
     platform::windows::IconExtWindows,
     window::{Icon, Theme, UserAttentionType, WindowBuilder},
 };
-use wry::{http, NewWindowResponse, PermissionResponse, WebContext, WebViewBuilder, WebViewBuilderExtWindows};
+use wry::{http, NewWindowResponse, PermissionKind, PermissionResponse, WebContext, WebViewBuilder, WebViewBuilderExtWindows};
 
 include!(concat!(env!("OUT_DIR"), "/files.rs"));
 
@@ -86,7 +86,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         .with_hotkeys_zoom(false)
         .with_browser_accelerator_keys(false)
         .with_default_context_menus(false)
-        .with_permission_handler(|_| PermissionResponse::Deny)
+        .with_permission_handler(|kind| match kind {
+            // Without this, only the first video of a session could be saved.
+            PermissionKind::AutomaticDownloads => PermissionResponse::Allow,
+            _ => PermissionResponse::Deny,
+        })
         .with_navigation_handler(|address| address.starts_with(HOME) || address.starts_with("blob:") || { open_outside(&address); false })
         .with_new_window_req_handler(|address, _| {
             open_outside(&address);

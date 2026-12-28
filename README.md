@@ -11,7 +11,7 @@ Completely free. No ads. Open source.
 [![License](https://img.shields.io/badge/license-GPL--3.0-ffd02e?style=for-the-badge&labelColor=2a1640)](LICENSE)
 [![Android](https://img.shields.io/badge/Android-8%20or%20newer-8ed8ff?style=for-the-badge&labelColor=2a1640)](https://github.com/arbuz181pl/Compressly/releases)
 
-[**Download the app**](https://github.com/arbuz181pl/Compressly/releases) · [**Windows version**](https://github.com/arbuz181pl/Compressly/releases/tag/windows-v1.2.0) · [**Try the editor in your browser**](https://arbuz181pl.github.io/Compressly/) · [**Watch the demo**](https://arbuz181pl.github.io/Compressly/#app)
+[**Download the app**](https://github.com/arbuz181pl/Compressly/releases) · [**Windows version**](https://github.com/arbuz181pl/Compressly/releases/tag/windows-v1.3.0) · [**Try the editor in your browser**](https://arbuz181pl.github.io/Compressly/) · [**Watch the demo**](https://arbuz181pl.github.io/Compressly/#app)
 
 </div>
 
@@ -49,7 +49,7 @@ It speaks English, Polish, German, Spanish, French and Portuguese.
 > [!TIP]
 > The [website](https://arbuz181pl.github.io/Compressly/) has a smaller editor that runs in your browser. It has about half of the features. The Android app has all of them.
 >
-> The [Windows version](https://github.com/arbuz181pl/Compressly/releases/tag/windows-v1.2.0) is that smaller editor in its own window, plus speed, music and fades. It is one unsigned `.exe`, so Windows may warn you before the first start. [How it is built](windows/README.md).
+> The [Windows version](https://github.com/arbuz181pl/Compressly/releases/tag/windows-v1.3.0) is that smaller editor in its own window, plus speed, music and fades. It is one unsigned `.exe`, so Windows may warn you before the first start. [How it is built](windows/README.md).
 
 <sub>Compressly is not affiliated with Discord.</sub>
 

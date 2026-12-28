@@ -247,4 +247,8 @@
     <string name="results_channel_text">Avisa cuando se guarda un vídeo</string>
     <string name="problems_channel">Problemas</string>
     <string name="problems_channel_text">Avisa cuando no se pudo guardar un vídeo</string>
+    <string name="settings">Ajustes</string>
+    <string name="vibration">Vibración</string>
+    <string name="vibration_off">Desactivada</string>
+    <string name="vibration_note">Mueve el control para sentir cada intensidad. Si no notas nada, revisa la vibración táctil en los ajustes del teléfono.</string>
 </resources>
