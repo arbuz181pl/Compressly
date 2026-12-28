@@ -45,8 +45,12 @@ enum class VideoCodec(val label: String, val shortLabel: String) {
     MPEG4("MPEG-4 Part 2", "MP4v"),
 }
 
-/** x264/x265 speed presets, ordered fastest to slowest. */
+/**
+ * How the video is encoded, ordered fastest to slowest. [CHIP] is the phone's own video encoder; the
+ * others are x264/x265 presets on the processor, and [CHIP] falls back to its name there.
+ */
 enum class SpeedPreset(val ffmpegName: String, val label: String) {
+    CHIP("veryfast", "Video chip"),
     ULTRAFAST("ultrafast", "Fastest"),
     SUPERFAST("superfast", "Super fast"),
     VERYFAST("veryfast", "Very fast"),
@@ -70,7 +74,7 @@ data class EncoderSettings(
     /** x264/x265 quality. Lower means better quality and larger output; 18 (visually lossless) to 40. */
     val crf: Int = 28,
     val resolution: ResolutionOption = ResolutionOption.FHD,
-    val speed: SpeedPreset = SpeedPreset.VERYFAST,
+    val speed: SpeedPreset = SpeedPreset.CHIP,
     val audioBitrateKbps: Int = 128,
     val keepAudio: Boolean = true,
     /** Caps the output frame rate, often the biggest size lever after CRF. */
@@ -81,6 +85,9 @@ data class EncoderSettings(
     val videoBitrateKbps: Int? = null,
 ) {
     val cannotFit: Boolean get() = targetBytes != null && videoBitrateKbps == null
+
+    /** Phones only promise encoders for these two. */
+    val usesChip: Boolean get() = speed == SpeedPreset.CHIP && codec != VideoCodec.MPEG4
 }
 
 /** One-tap configurations, plus the Custom state the user lands in by editing anything. */
@@ -105,7 +112,7 @@ enum class CompressionPreset(
             codec = VideoCodec.H264,
             crf = 33,
             resolution = capFor(source.height, ResolutionOption.SD),
-            speed = SpeedPreset.VERYFAST,
+            speed = SpeedPreset.CHIP,
             audioBitrateKbps = 96,
             fpsCap = 30,
         )
@@ -113,7 +120,7 @@ enum class CompressionPreset(
             codec = VideoCodec.H264,
             crf = 28,
             resolution = capFor(source.height, ResolutionOption.FHD),
-            speed = SpeedPreset.VERYFAST,
+            speed = SpeedPreset.CHIP,
             audioBitrateKbps = 128,
             fpsCap = null,
         )
@@ -121,7 +128,7 @@ enum class CompressionPreset(
             codec = VideoCodec.H264,
             crf = 21,
             resolution = capFor(source.height, ResolutionOption.ORIGINAL),
-            speed = SpeedPreset.MEDIUM,
+            speed = SpeedPreset.CHIP,
             audioBitrateKbps = 192,
             fpsCap = null,
         )

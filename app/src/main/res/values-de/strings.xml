@@ -109,7 +109,7 @@
     <string name="help_crf">CRF bestimmt, wie viele Details für weniger Speicherplatz wegfallen. Niedriger heißt mehr Details und größere Dateien. Etwa 18 sieht aus wie das Original, 23 ist hohe Qualität, 28 gut zum Teilen, ab 34 entstehen die kleinsten Dateien.</string>
     <string name="help_discord">Die Datei passt in ein Limit von 20 MB. Die App wählt Bitrate, Auflösung und Bildrate nach der Länge, kürzere Videos sehen also besser aus.</string>
     <string name="help_resolution">Begrenzt die Bildhöhe. Die App vergrößert ein Video nie.</string>
-    <string name="help_speed">Schneller ist früher fertig, die Datei etwas größer. Langsamer komprimiert stärker.</string>
+    <string name="help_speed">Der Videochip ist mit Abstand am schnellsten. Die anderen nutzen den Prozessor: langsamer heißt etwas kleiner.</string>
     <string name="help_codec">H.264 läuft fast überall. H.265 ist meist kleiner, aber manche älteren Geräte und Apps spielen es nicht ab.</string>
     <string name="help_audio">Der Ton wird als AAC gespeichert. Schalte ihn aus, wenn du ihn nicht brauchst.</string>
     <string name="help_estimate">Aus Länge, Auflösung, Bildrate und Qualität berechnet, also ungefähr.</string>
@@ -251,4 +251,5 @@
     <string name="vibration">Vibration</string>
     <string name="vibration_off">Aus</string>
     <string name="vibration_note">Bewege den Regler, um jede Stärke zu spüren. Spürst du nichts, prüfe die Berührungsvibration in den Telefoneinstellungen.</string>
+    <string name="speed_chip">Videochip des Telefons</string>
 </resources>

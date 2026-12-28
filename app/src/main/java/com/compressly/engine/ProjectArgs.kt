@@ -214,7 +214,9 @@ object ProjectArgs {
         args += listOf("-filter_complex", graph.joinToString(";"))
         if (withVideo) args += listOf("-map", "[vout]")
         if (withAudio) args += listOf("-map", "[aout]")
-        if (kind.isVideo) args += FFmpegArgs.videoCodecArgs(settings.copy(fpsCap = null), kind)
+        if (kind.isVideo) args += FFmpegArgs.videoCodecArgs(
+            settings.copy(fpsCap = null), kind, FFmpegArgs.Frame(width, height, rate.toDouble()),
+        )
         if (kind != ExportKind.GIF) args += FFmpegArgs.audioArgs(settings.copy(keepAudio = withAudio), withAudio, kind)
         args += listOf("-t", sec(totalMs))
         args += FFmpegArgs.containerArgs(kind)

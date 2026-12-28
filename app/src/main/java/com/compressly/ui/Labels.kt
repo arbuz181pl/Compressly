@@ -27,6 +27,7 @@ fun CompressionPreset.blurb(): Int = when (this) {
 
 @StringRes
 fun SpeedPreset.labelRes(): Int = when (this) {
+    SpeedPreset.CHIP -> R.string.speed_chip
     SpeedPreset.ULTRAFAST -> R.string.speed_ultrafast
     SpeedPreset.SUPERFAST -> R.string.speed_superfast
     SpeedPreset.VERYFAST -> R.string.speed_veryfast

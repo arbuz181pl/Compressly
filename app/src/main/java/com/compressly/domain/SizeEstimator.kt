@@ -23,6 +23,21 @@ object SizeEstimator {
     private const val BPP_AT_CRF_23 = 0.080
     private const val ASSUMED_FPS = 30.0
 
+    /** The phone's encoder needs more bits than x264 for the same look. */
+    const val CHIP_FACTOR = 1.3
+
+    // HEVC is roughly 30-40% smaller than H.264 at equal perceptual quality.
+    private fun codecFactor(codec: VideoCodec) = when (codec) {
+        VideoCodec.H264 -> 1.0
+        VideoCodec.HEVC -> 0.62
+        VideoCodec.MPEG4 -> 1.25
+    }
+
+    /** The bitrate that stands for [crf] where only a bitrate can be asked for. */
+    fun chipKbps(width: Int, height: Int, fps: Double, crf: Int, codec: VideoCodec): Int =
+        (width.toDouble() * height * fps * bitsPerPixel(crf) * codecFactor(codec) * CHIP_FACTOR / 1000)
+            .roundToInt().coerceAtLeast(150)
+
     fun bitsPerPixel(crf: Int): Double =
         BPP_AT_CRF_23 * 2.0.pow((23 - crf) / 6.0)
 
@@ -62,6 +77,7 @@ object SizeEstimator {
             codec = settings.codec,
             audioBitrateKbps = audioKbps,
             seconds = trim.durationMs / 1000.0,
+            chip = settings.usesChip,
         )
     }
 
@@ -77,17 +93,12 @@ object SizeEstimator {
         codec: VideoCodec,
         audioBitrateKbps: Int,
         seconds: Double,
+        chip: Boolean = false,
     ): Long {
         val fps = min(sourceFps, (fpsCap ?: sourceFps).toDouble()).coerceAtLeast(1.0)
 
-        // HEVC is roughly 30-40% smaller than H.264 at equal perceptual quality.
-        val codecFactor = when (codec) {
-            VideoCodec.H264 -> 1.0
-            VideoCodec.HEVC -> 0.62
-            VideoCodec.MPEG4 -> 1.25
-        }
-
-        val videoBitrate = width.toDouble() * height * fps * bitsPerPixel(crf) * codecFactor
+        val videoBitrate = width.toDouble() * height * fps * bitsPerPixel(crf) * codecFactor(codec) *
+            if (chip) CHIP_FACTOR else 1.0
         val audioBitrate = audioBitrateKbps * 1000.0
         val bytes = ((videoBitrate + audioBitrate) * seconds / 8.0)
         return bytes.toLong().coerceAtLeast(64L * 1024L)

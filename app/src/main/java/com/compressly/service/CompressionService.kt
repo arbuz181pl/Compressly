@@ -12,6 +12,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.util.Log
 import androidx.core.app.ServiceCompat
 import com.compressly.data.JobRepository
@@ -20,6 +21,7 @@ import com.compressly.data.VideoProbe
 import com.compressly.domain.CompressResult
 import com.compressly.domain.JobStatus
 import com.compressly.domain.SizeFit
+import com.compressly.domain.SpeedPreset
 import com.compressly.engine.EncodeOutcome
 import com.compressly.engine.FFmpegArgs
 import com.compressly.engine.FFmpegEngine
@@ -38,6 +40,8 @@ private const val TAG = "Compressly/Service"
 /** Encodes allowed for a size-limited job before giving up on fitting it. */
 private const val MAX_FIT_ATTEMPTS = 3
 
+private const val MAX_AWAKE_MS = 6L * 60 * 60 * 1000
+
 private const val FULL_DISK_BYTES = 20L * 1024 * 1024
 
 /**
@@ -55,6 +59,14 @@ class CompressionService : Service() {
     private lateinit var probe: VideoProbe
 
     private var drainJob: Job? = null
+    private var watchJob: Job? = null
+
+    /** Keeps the processor awake. Without it the work stops as soon as the screen goes dark. */
+    private val awake by lazy {
+        getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Compressly:saving")
+            .apply { setReferenceCounted(false) }
+    }
     private var currentJobId: String? = null
 
     /** Notification updates are throttled to whole percents; FFmpeg reports far more often. */
@@ -100,7 +112,15 @@ class CompressionService : Service() {
         return START_NOT_STICKY
     }
 
+    /** Android allows this kind of work six hours a day, and stops an app that goes on regardless. */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        JobRepository.jobs.value.filter { !it.status.isTerminal }.forEach { fail(it.id, JobError.OTHER) }
+        engine.cancelActive()
+        stopSelf()
+    }
+
     override fun onDestroy() {
+        if (awake.isHeld) awake.release()
         drainJob?.cancel()
         scope.cancel()
         super.onDestroy()
@@ -112,7 +132,8 @@ class CompressionService : Service() {
      * cancel the loop on every progress tick.
      */
     private fun startObserving() {
-        scope.launch {
+        if (watchJob?.isActive == true) return
+        watchJob = scope.launch {
             JobRepository.jobs.collect {
                 notifyCurrent()
                 val hasWork = JobRepository.hasWork()
@@ -133,6 +154,8 @@ class CompressionService : Service() {
         while (currentJobId == null) {
             val job = JobRepository.nextQueued() ?: return
             currentJobId = job.id
+            // Renewed for every video; the limit is only there in case something goes very wrong.
+            awake.acquire(MAX_AWAKE_MS)
             try {
                 runJob(job.id)
             } catch (t: Throwable) {
@@ -218,6 +241,13 @@ class CompressionService : Service() {
                     JobRepository.markProgress(jobId, progress.fraction, progress.speed, progress.etaSeconds)
                 }
 
+                // Not every phone's video encoder takes every size, so the processor does it then.
+                if (outcome is EncodeOutcome.Failure && settings.usesChip && writer.workDir.usableSpace > FULL_DISK_BYTES) {
+                    Log.w(TAG, "The phone's encoder failed, using the processor: ${outcome.log.take(500)}")
+                    settings = settings.copy(speed = SpeedPreset.VERYFAST)
+                    continue
+                }
+
                 // Bitrate targets can drift, so check the real size and go lower if needed.
                 val limit = settings.targetBytes ?: break
                 val bitrate = settings.videoBitrateKbps ?: break
@@ -229,6 +259,8 @@ class CompressionService : Service() {
                 attempt++
                 settings = settings.copy(
                     videoBitrateKbps = SizeFit.retryKbps(bitrate, encoded.length(), limit),
+                    // The last try goes to the encoder that keeps to its bitrate best.
+                    speed = if (attempt == MAX_FIT_ATTEMPTS && settings.usesChip) SpeedPreset.VERYFAST else settings.speed,
                 )
             }
 
@@ -285,6 +317,7 @@ class CompressionService : Service() {
             codec = job.settings.codec,
             audioBitrateKbps = job.settings.audioBitrateKbps,
             seconds = job.trim.durationMs / 1000.0,
+            chip = job.settings.usesChip,
         )
     }
 

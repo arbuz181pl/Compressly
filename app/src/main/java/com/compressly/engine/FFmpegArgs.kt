@@ -2,10 +2,12 @@ package com.compressly.engine
 
 import com.compressly.domain.ExportKind
 import com.compressly.domain.EncoderSettings
+import com.compressly.domain.SizeEstimator
 import com.compressly.domain.TrimRange
 import com.compressly.domain.VideoCodec
 import com.compressly.domain.VideoInfo
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
  * Builds the FFmpeg argument vector for a compression job.
@@ -52,7 +54,10 @@ object FFmpegArgs {
             args += listOf("-vf", filters)
         }
 
-        if (kind.isVideo) args += videoCodecArgs(settings, kind)
+        if (kind.isVideo) {
+            val (w, h) = SizeEstimator.targetSize(video, settings)
+            args += videoCodecArgs(settings, kind, Frame(w, h, settings.fpsCap?.toDouble() ?: DEFAULT_FPS))
+        }
         args += audioArgs(settings.copy(keepAudio = settings.keepAudio || kind.isSound), video.hasAudio, kind)
 
         // Rewind metadata so the player can start rendering before the whole file is read,
@@ -84,9 +89,35 @@ object FFmpegArgs {
         settings.fpsCap?.let { addAll(listOf("-r", it.toString())) }
     }
 
-    internal fun videoCodecArgs(settings: EncoderSettings, kind: ExportKind = ExportKind.MP4): List<String> = buildList {
+    /** What the encoder will be given; the phone's own encoder works from a bitrate that depends on it. */
+    internal data class Frame(val width: Int, val height: Int, val fps: Double)
+
+    private const val DEFAULT_FPS = 30.0
+
+    /** The phone's own video encoder, many times faster than its processor. */
+    private fun chipArgs(settings: EncoderSettings, kind: ExportKind, frame: Frame): List<String> = buildList {
+        val hevc = settings.codec == VideoCodec.HEVC
+        val kbps = settings.videoBitrateKbps?.takeIf { settings.targetBytes != null }
+            ?: SizeEstimator.chipKbps(frame.width, frame.height, frame.fps, settings.crf, settings.codec)
+        addAll(listOf("-c:v", if (hevc) "hevc_mediacodec" else "h264_mediacodec", "-bitrate_mode", "vbr", "-b:v", "${kbps}k"))
+        // A key frame every two seconds keeps seeking quick.
+        addAll(listOf("-g", (frame.fps * 2).roundToInt().coerceAtLeast(1).toString()))
+        if (hevc && kind != ExportKind.MKV) addAll(listOf("-tag:v", "hvc1"))
+        addAll(listOf("-pix_fmt", "nv12"))
+        settings.fpsCap?.let { addAll(listOf("-r", it.toString())) }
+    }
+
+    internal fun videoCodecArgs(
+        settings: EncoderSettings,
+        kind: ExportKind = ExportKind.MP4,
+        frame: Frame? = null,
+    ): List<String> = buildList {
         if (kind == ExportKind.WEBM) {
             addAll(vp9Args(settings))
+            return@buildList
+        }
+        if (settings.usesChip && frame != null) {
+            addAll(chipArgs(settings, kind, frame))
             return@buildList
         }
         when (settings.codec) {
