@@ -12,7 +12,7 @@ use tao::{
     event::{Event, WindowEvent},
     event_loop::{ControlFlow, EventLoopBuilder},
     platform::windows::IconExtWindows,
-    window::{Icon, UserAttentionType, WindowBuilder},
+    window::{Icon, Theme, UserAttentionType, WindowBuilder},
 };
 use wry::{http, NewWindowResponse, PermissionResponse, WebContext, WebViewBuilder, WebViewBuilderExtWindows};
 
@@ -56,6 +56,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let events = EventLoopBuilder::<News>::with_user_event().build();
     let window = WindowBuilder::new()
         .with_title("Compressly")
+        .with_theme(Some(Theme::Light))
         .with_inner_size(LogicalSize::new(1264.0, 821.0))
         .with_min_inner_size(LogicalSize::new(420.0, 520.0))
         .with_window_icon(Icon::from_resource(1, None).ok())
@@ -78,6 +79,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let view = WebViewBuilder::new_with_web_context(&mut context)
         .with_custom_protocol("compressly".into(), |_, request| serve(request.uri().path()))
         .with_https_scheme(true)
+        .with_theme(wry::Theme::Light)
         .with_url(HOME)
         .with_background_color((142, 216, 255, 255))
         .with_devtools(false)
