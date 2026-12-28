@@ -5,7 +5,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const INK = '#2a1640', CREAM = '#fffdf6';
 
 // The Windows program shows this same page in its own window, with a few more tools.
-const DESK = location.hostname === 'compressly.example' || location.search === '?windows';
+const DESK = location.hostname === 'compressly.localhost' || location.search === '?windows';
 document.documentElement.classList.toggle('desk-app', DESK);
 
 // ---------------------------------------------------------------- language
@@ -33,6 +33,8 @@ $('lang').onchange = e => {
 
 function translate() {
   document.documentElement.lang = lang;
+  // The words for its Windows notifications.
+  if (DESK) window.ipc?.postMessage(`${t('note_saved')}\n${t('note_failed')}`);
   $('lang').value = lang;
   more.label = t('google');
   for (const n of document.querySelectorAll('[data-t]')) n.textContent = t(n.dataset.t);
@@ -334,7 +336,7 @@ if (DESK) {
     } catch { say(t('err_music')); }
   };
   // What really happened to the file is only known once Windows has written it.
-  window.chrome?.webview?.addEventListener('message', ({ data }) => {
+  window.addEventListener('desk', ({ detail: data }) => {
     say(data.what === 'saved' ? t('done', { n: data.name, s: ed.last ? fmtSize(ed.last.size) : '' }) : data.what === 'cancelled' ? t('not_saved') : t(data.what === 'full' ? 'err_full' : 'err_save'));
   });
 }
@@ -509,7 +511,7 @@ $('save').onclick = async () => {
     const name = `${ed.name}-compressed.${job.ext}`;
     download(blob, name);
     ed.last = blob;
-    if (!window.chrome?.webview) say(t('done', { n: name, s: fmtSize(blob.size) }));
+    if (!window.ipc) say(t('done', { n: name, s: fmtSize(blob.size) }));
   } catch (e) {
     if (job.stop) say(''); else { console.error(e); say(t(e.message === 'browser' ? 'err_browser' : 'err_save')); }
   } finally {

@@ -1,0 +1,59 @@
+# Builds the Windows program from windows/ and docs/. Started by hand with a version, it also
+# publishes the .exe as a release. The program is not signed.
+name: Windows
+
+on:
+  push:
+    paths: [ 'windows/**', 'docs/**', '.github/workflows/windows.yml' ]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a release with the version from Cargo.toml
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show Rust version
+        run: rustc --version
+      - name: Test
+        run: cargo test --release
+      - name: Build
+        run: cargo build --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Compressly-Windows
+          path: |
+            windows/target/release/compressly.exe
+            windows/Cargo.lock
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Compressly-Windows
+          path: out
+      - name: Publish the release
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' windows/Cargo.toml | head -1)
+          mv out/target/release/compressly.exe Compressly.exe
+          { cat windows/RELEASE.md; printf '\nSHA-256: `%s`\n' "$(sha256sum Compressly.exe | cut -d' ' -f1)"; } > notes.md
+          gh release create "windows-v$version" Compressly.exe --target "$GITHUB_SHA" --title "Compressly for Windows $version" --notes-file notes.md --latest=false

@@ -4,6 +4,7 @@ export const GOOGLE = { uk: 'Українська', cs: 'Čeština', it: 'Italia
 
 export const T = {
 en: {
+  note_saved: "Saved", note_failed: "Could not save",
   win: "Also for Windows", win_note: "This page’s editor in its own window, plus speed, music and fades. It isn’t signed, so Windows may warn you first.",
   tab_speed: "Speed", speed_note: "The voice keeps its pitch.", fades: "Fades", fade_in: "Fade in", fade_out: "Fade out", music: "Music", music_add: "Add music", music_remove: "Remove music", music_volume: "Music volume", music_note: "Pick a sound file, or a video to take the sound from.", err_music: "This sound cannot be read. Try another file.", not_saved: "Not saved.", err_full: "Not enough storage. Free up some space, then try again.",
   count: "Downloaded {n} times",
@@ -28,6 +29,7 @@ en: {
        ['Does it cost anything?', 'No. There are no ads and no account, and the code is open.']],
 },
 pl: {
+  note_saved: "Zapisano", note_failed: "Nie udało się zapisać",
   win: "Jest też na Windows", win_note: "Edytor z tej strony we własnym oknie, a do tego prędkość, muzyka i ściemnianie. Program nie jest podpisany, więc Windows może najpierw ostrzec.",
   tab_speed: "Prędkość", speed_note: "Głos nie zmienia wysokości.", fades: "Ściemnianie", fade_in: "Na początku", fade_out: "Na końcu", music: "Muzyka", music_add: "Dodaj muzykę", music_remove: "Usuń muzykę", music_volume: "Głośność muzyki", music_note: "Wybierz plik dźwiękowy albo film, z którego weźmiemy dźwięk.", err_music: "Nie można odczytać tego dźwięku. Wybierz inny plik.", not_saved: "Nie zapisano.", err_full: "Za mało miejsca. Zwolnij trochę pamięci i spróbuj ponownie.",
   sound: 'Dźwięk',
@@ -60,6 +62,7 @@ pl: {
        ['Czy to coś kosztuje?', 'Nie. Nie ma reklam ani konta, a kod jest otwarty.']],
 },
 de: {
+  note_saved: "Gespeichert", note_failed: "Speichern fehlgeschlagen",
   win: "Auch für Windows", win_note: "Der Editor dieser Seite im eigenen Fenster, dazu Tempo, Musik und Blenden. Er ist nicht signiert, Windows warnt dich vielleicht zuerst.",
   tab_speed: "Tempo", speed_note: "Die Tonhöhe bleibt gleich.", fades: "Blenden", fade_in: "Einblenden", fade_out: "Ausblenden", music: "Musik", music_add: "Musik hinzufügen", music_remove: "Musik entfernen", music_volume: "Musiklautstärke", music_note: "Wähle eine Tondatei oder ein Video, dessen Ton du möchtest.", err_music: "Dieser Ton ist nicht lesbar. Nimm eine andere Datei.", not_saved: "Nicht gespeichert.", err_full: "Zu wenig Speicher. Gib etwas Platz frei und versuche es erneut.",
   sound: 'Ton',
@@ -92,6 +95,7 @@ de: {
        ['Kostet das etwas?', 'Nein. Es gibt keine Werbung und kein Konto, und der Code ist offen.']],
 },
 es: {
+  note_saved: "Guardado", note_failed: "No se pudo guardar",
   win: "También para Windows", win_note: "El editor de esta página en su propia ventana, con velocidad, música y fundidos. No está firmado, así que Windows puede avisarte antes.",
   tab_speed: "Velocidad", speed_note: "La voz mantiene su tono.", fades: "Fundidos", fade_in: "Al principio", fade_out: "Al final", music: "Música", music_add: "Añadir música", music_remove: "Quitar música", music_volume: "Volumen de la música", music_note: "Elige un archivo de sonido o un vídeo del que tomar el audio.", err_music: "No se puede leer este sonido. Prueba con otro archivo.", not_saved: "No se guardó.", err_full: "No hay espacio suficiente. Libera algo de espacio y reintenta.",
   sound: 'Sonido',
@@ -124,6 +128,7 @@ es: {
        ['¿Cuesta algo?', 'No. No hay anuncios ni cuentas, y el código es abierto.']],
 },
 fr: {
+  note_saved: "Enregistré", note_failed: "Échec de l’enregistrement",
   win: "Aussi pour Windows", win_note: "L’éditeur de cette page dans sa fenêtre, avec vitesse, musique et fondus. Il n’est pas signé, Windows peut donc vous avertir.",
   tab_speed: "Vitesse", speed_note: "La voix garde sa hauteur.", fades: "Fondus", fade_in: "Au début", fade_out: "À la fin", music: "Musique", music_add: "Ajouter une musique", music_remove: "Retirer la musique", music_volume: "Volume de la musique", music_note: "Choisissez un son, ou une vidéo dont prendre le son.", err_music: "Ce son est illisible. Essayez un autre fichier.", not_saved: "Non enregistré.", err_full: "Espace insuffisant. Libérez de la place, puis réessayez.",
   sound: 'Son',
@@ -156,6 +161,7 @@ fr: {
        ['Est-ce payant ?', 'Non. Ni publicité ni compte, et le code est ouvert.']],
 },
 pt: {
+  note_saved: "Salvo", note_failed: "Não foi possível salvar",
   win: "Também para Windows", win_note: "O editor desta página em sua própria janela, com velocidade, música e fades. Não é assinado, então o Windows pode avisar antes.",
   tab_speed: "Velocidade", speed_note: "A voz mantém o tom.", fades: "Fades", fade_in: "No início", fade_out: "No fim", music: "Música", music_add: "Adicionar música", music_remove: "Remover música", music_volume: "Volume da música", music_note: "Escolha um arquivo de som ou um vídeo de onde tirar o som.", err_music: "Não é possível ler este som. Tente outro arquivo.", not_saved: "Não foi salvo.", err_full: "Pouco espaço. Libere armazenamento e tente de novo.",
   sound: 'Som',
