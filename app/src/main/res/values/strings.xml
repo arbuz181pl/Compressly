@@ -110,7 +110,7 @@
     <string name="help_crf">CRF decides how much detail is given up to save space. Lower keeps more detail and makes bigger files. About 18 looks like the original, 23 is high quality, 28 is good for sharing and 34 or more is for the smallest files.</string>
     <string name="help_discord">Makes the file fit a 20 MB upload limit. The app picks bitrate, resolution and frame rate from the length, so shorter videos look better.</string>
     <string name="help_resolution">Limits the height of the picture. The app never makes a video larger than it was.</string>
-    <string name="help_speed">The video chip is by far the fastest. The other options use the processor: slower ones make the file a little smaller.</string>
+    <string name="help_speed">The video chip is the fastest with big videos. Videos that are already small go to the processor, which squeezes them better. Slower options make the file a little smaller.</string>
     <string name="help_codec">H.264 plays almost everywhere. H.265 is usually smaller, but some older phones and apps refuse it.</string>
     <string name="help_audio">Sound is saved as AAC. Turn it off for videos you will watch without sound.</string>
     <string name="help_estimate">Worked out from length, resolution, frame rate and quality, so it is close but not exact.</string>

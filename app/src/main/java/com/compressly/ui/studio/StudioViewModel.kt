@@ -68,6 +68,9 @@ data class StudioState(
     val text: TextItem? get() = project.texts.firstOrNull { it.id == selectedId }
     val layer: LayerItem? get() = project.layers.firstOrNull { it.id == selectedId }
 
+    /** One clip, at most cut shorter, saved as an ordinary file: that needs no editing at all. */
+    val plain: Boolean get() = kind == ExportKind.MP4 && project.onlyCut != null
+
     val canExport: Boolean
         get() = when {
             kind.isVideo -> !settings.cannotFit
@@ -670,7 +673,10 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         saveSoon(_state.value.project)
     }
 
-    fun setKind(kind: ExportKind) = _state.update { it.copy(kind = kind) }
+    fun setKind(kind: ExportKind) {
+        _state.update { it.copy(kind = kind) }
+        refit()
+    }
 
     fun applyPreset(preset: CompressionPreset) {
         val project = _state.value.project
@@ -718,7 +724,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         val settings = s.settings.fittedTo(video, whole, s.fps)
         s.copy(
             settings = settings,
-            estimatedBytes = SizeEstimator.estimateBytes(video, whole, settings, s.fps),
+            estimatedBytes = SizeEstimator.estimateBytes(video, whole, settings, s.fps, chip = s.plain && SizeEstimator.chipSuits(video, settings, s.fps)),
         )
     }
 
@@ -729,11 +735,11 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         val first = s.project.clips.first()
         JobRepository.enqueue(
             video = first.video,
-            trim = TrimRange.full(s.project.durationMs),
+            trim = if (s.plain) first.trim else TrimRange.full(s.project.durationMs),
             settings = s.settings,
             trimmedSourceBytes = if (s.kind.isVideo) s.project.sourceBytes else 0L,
             outputName = OutputNaming.sanitize(s.name, first.video.displayName, s.kind.extension),
-            project = s.project,
+            project = s.project.takeUnless { s.plain },
             projectFps = s.fps,
             kind = s.kind,
         )

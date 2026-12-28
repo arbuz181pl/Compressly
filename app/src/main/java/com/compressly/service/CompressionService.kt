@@ -22,7 +22,9 @@ import com.compressly.domain.CompressResult
 import com.compressly.domain.JobStatus
 import com.compressly.domain.SizeFit
 import com.compressly.domain.SpeedPreset
+import com.compressly.engine.ChipEngine
 import com.compressly.engine.EncodeOutcome
+import com.compressly.engine.EncodeProgress
 import com.compressly.engine.FFmpegArgs
 import com.compressly.engine.FFmpegEngine
 import com.compressly.engine.ProjectArgs
@@ -55,6 +57,7 @@ class CompressionService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val engine = FFmpegEngine()
+    private val chip by lazy { ChipEngine(applicationContext) }
     private lateinit var writer: MediaStoreWriter
     private lateinit var probe: VideoProbe
 
@@ -115,7 +118,7 @@ class CompressionService : Service() {
     /** Android allows this kind of work six hours a day, and stops an app that goes on regardless. */
     override fun onTimeout(startId: Int, fgsType: Int) {
         JobRepository.jobs.value.filter { !it.status.isTerminal }.forEach { fail(it.id, JobError.OTHER) }
-        engine.cancelActive()
+        stopEncoding()
         stopSelf()
     }
 
@@ -194,21 +197,27 @@ class CompressionService : Service() {
             } else {
                 null
             }
-            val single = if (plan == null) {
-                writer.stageInput(jobId, job.video.uri, job.video.displayName).also { staged += it }
-            } else {
-                null
-            }
+            // The video chip reads the original, so only FFmpeg needs a copy.
+            var single: File? = null
 
             // 2. Encode to a private temp file. The MediaStore entry is only created once
             //    the encode succeeds, so a failure never leaves a broken row behind.
             encoded = writer.tempOutput(jobId, job.kind)
             val started = System.currentTimeMillis()
+            val fps = if (project == null) probe.probe(job.video.uri).frameRate else job.projectFps
+            val chipSuits = job.usesChip(fps)
             var settings = job.settings
             var attempt = 1
             var outcome: EncodeOutcome
             while (true) {
-                val args = if (plan != null && project != null) {
+                val onProgress = { progress: EncodeProgress ->
+                    JobRepository.markProgress(jobId, progress.fraction, progress.speed, progress.etaSeconds)
+                }
+                val byChip = chipSuits && settings.usesChip
+                if (!byChip && plan == null && single == null) {
+                    single = writer.stageInput(jobId, job.video.uri, job.video.displayName).also { staged += it }
+                }
+                val args = if (byChip) null else if (plan != null && project != null) {
                     ProjectArgs.build(
                         clips = plan.clips,
                         sounds = plan.sounds,
@@ -237,12 +246,14 @@ class CompressionService : Service() {
                         kind = job.kind,
                     )
                 }
-                outcome = engine.encode(args, job.trim.durationMs) { progress ->
-                    JobRepository.markProgress(jobId, progress.fraction, progress.speed, progress.etaSeconds)
+                outcome = if (args == null) {
+                    chip.encode(job.video, job.trim, settings, fps, encoded, onProgress)
+                } else {
+                    engine.encode(args, job.trim.durationMs, onProgress)
                 }
 
                 // Not every phone's video encoder takes every size, so the processor does it then.
-                if (outcome is EncodeOutcome.Failure && settings.usesChip && writer.workDir.usableSpace > FULL_DISK_BYTES) {
+                if (outcome is EncodeOutcome.Failure && byChip && writer.workDir.usableSpace > FULL_DISK_BYTES) {
                     Log.w(TAG, "The phone's encoder failed, using the processor: ${outcome.log.take(500)}")
                     settings = settings.copy(speed = SpeedPreset.VERYFAST)
                     continue
@@ -260,7 +271,7 @@ class CompressionService : Service() {
                 settings = settings.copy(
                     videoBitrateKbps = SizeFit.retryKbps(bitrate, encoded.length(), limit),
                     // The last try goes to the encoder that keeps to its bitrate best.
-                    speed = if (attempt == MAX_FIT_ATTEMPTS && settings.usesChip) SpeedPreset.VERYFAST else settings.speed,
+                    speed = if (attempt == MAX_FIT_ATTEMPTS && byChip) SpeedPreset.VERYFAST else settings.speed,
                 )
             }
 
@@ -317,7 +328,6 @@ class CompressionService : Service() {
             codec = job.settings.codec,
             audioBitrateKbps = job.settings.audioBitrateKbps,
             seconds = job.trim.durationMs / 1000.0,
-            chip = job.settings.usesChip,
         )
     }
 
@@ -336,10 +346,15 @@ class CompressionService : Service() {
         return if (error == JobError.OTHER && writer.workDir.usableSpace < FULL_DISK_BYTES) JobError.SPACE else error
     }
 
+    private fun stopEncoding() {
+        chip.cancel()
+        engine.cancelActive()
+    }
+
     private fun cancelCurrent() {
         val id = currentJobId ?: return
         JobRepository.markCancelled(id)
-        engine.cancelActive()
+        stopEncoding()
     }
 
     private fun cancelAll() {
@@ -348,7 +363,7 @@ class CompressionService : Service() {
             .forEach { JobRepository.markCancelled(it.id) }
         currentJobId?.let {
             JobRepository.markCancelled(it)
-            engine.cancelActive()
+            stopEncoding()
         }
     }
 

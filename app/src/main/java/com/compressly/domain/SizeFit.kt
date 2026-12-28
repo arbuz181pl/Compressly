@@ -79,9 +79,8 @@ object SizeFit {
         if (width <= 0 || height <= 0) return ResolutionOption.HD
         val options = listOf(ResolutionOption.FHD, ResolutionOption.HD, ResolutionOption.SD)
         return options.firstOrNull { option ->
-            val outHeight = min(height, option.maxHeight ?: height).toDouble()
-            val outWidth = width * outHeight / height
-            videoKbps * 1000.0 / (outWidth * outHeight * fps) >= MIN_BITS_PER_PIXEL
+            val (outWidth, outHeight) = SizeEstimator.capped(width, height, option.maxHeight ?: min(width, height))
+            videoKbps * 1000.0 / (outWidth.toDouble() * outHeight * fps) >= MIN_BITS_PER_PIXEL
         } ?: ResolutionOption.SD
     }
 }

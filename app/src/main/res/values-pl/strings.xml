@@ -109,7 +109,7 @@
     <string name="help_crf">CRF decyduje, ile szczegółów poświęcić, żeby zaoszczędzić miejsce. Mniej to więcej szczegółów i większy plik. Około 18 wygląda jak oryginał, 23 to wysoka jakość, 28 jest dobre do wysyłania, a 34 i więcej daje najmniejsze pliki.</string>
     <string name="help_discord">Zmieści plik w limicie 20 MB. Aplikacja dobiera jakość, rozdzielczość i liczbę klatek do długości, więc krótsze filmy wyglądają lepiej.</string>
     <string name="help_resolution">Ogranicza wysokość obrazu. Aplikacja nigdy nie powiększa filmu ponad oryginał.</string>
-    <string name="help_speed">Układ wideo jest zdecydowanie najszybszy. Pozostałe opcje używają procesora: im wolniej, tym trochę mniejszy plik.</string>
+    <string name="help_speed">Układ wideo jest najszybszy przy dużych filmach. Filmy, które już są małe, przejmuje procesor, bo lepiej je zmniejsza. Im wolniej, tym trochę mniejszy plik.</string>
     <string name="help_codec">H.264 działa prawie wszędzie. H.265 jest zwykle mniejszy, ale starsze telefony i aplikacje mogą go nie odtworzyć.</string>
     <string name="help_audio">Dźwięk jest zapisywany jako AAC. Wyłącz go, jeśli film ma być bez dźwięku.</string>
     <string name="help_estimate">Liczony z długości, rozdzielczości, liczby klatek i jakości, więc jest przybliżony.</string>

@@ -84,4 +84,20 @@ class SizeEstimatorTest {
         val half = size * 5_000 / duration
         assertEquals(500_000L, half)
     }
+
+    @Test
+    fun `the video chip is only for videos it makes much smaller`() {
+        val kbps = SizeEstimator.chipKbps(1920, 1080, 30.0, 28, VideoCodec.H264)
+        // A minute from a camera at 17 Mbit/s, and a minute that was already squeezed to 0.5 Mbit/s.
+        assertTrue(SizeEstimator.chipPays(kbps, 127_500_000L, 60_000L))
+        assertTrue(!SizeEstimator.chipPays(kbps, 3_750_000L, 60_000L))
+        assertTrue(!SizeEstimator.chipPays(kbps, 0L, 60_000L))
+    }
+
+    @Test
+    fun `1080p means the shorter side, also for upright videos`() {
+        assertEquals(1920 to 1080, SizeEstimator.capped(3840, 2160, 1080))
+        assertEquals(1080 to 1920, SizeEstimator.capped(2160, 3840, 1080))
+        assertEquals(1080 to 1920, SizeEstimator.capped(1080, 1920, 1080))
+    }
 }

@@ -22,7 +22,7 @@ data class EncodeProgress(
 )
 
 sealed interface EncodeOutcome {
-    data class Success(val session: FFmpegSession) : EncodeOutcome
+    data object Success : EncodeOutcome
     data object Cancelled : EncodeOutcome
     data class Failure(val message: String, val log: String) : EncodeOutcome
 }
@@ -77,7 +77,7 @@ class FFmpegEngine {
                                 EncodeOutcome.Cancelled
 
                             returnCode != null && ReturnCode.isSuccess(returnCode) ->
-                                EncodeOutcome.Success(completed)
+                                EncodeOutcome.Success
 
                             else -> {
                                 // Fully explicit types: the FFmpegKit accessors are platform

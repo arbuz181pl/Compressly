@@ -26,6 +26,9 @@ object SizeEstimator {
     /** The phone's encoder needs more bits than x264 for the same look. */
     const val CHIP_FACTOR = 1.3
 
+    /** The chip has to bring a video down to at least this share of its bitrate. */
+    private const val CHIP_SHARE = 0.6
+
     // HEVC is roughly 30-40% smaller than H.264 at equal perceptual quality.
     private fun codecFactor(codec: VideoCodec) = when (codec) {
         VideoCodec.H264 -> 1.0
@@ -38,6 +41,22 @@ object SizeEstimator {
         (width.toDouble() * height * fps * bitsPerPixel(crf) * codecFactor(codec) * CHIP_FACTOR / 1000)
             .roundToInt().coerceAtLeast(150)
 
+    /**
+     * Whether the phone's encoder is worth using. It works from a bitrate, so it spends the same on a
+     * still picture as on a busy one; a video that is already small would come out bigger than it was.
+     */
+    fun chipSuits(source: VideoInfo, settings: EncoderSettings, fps: Double = ASSUMED_FPS): Boolean {
+        if (!settings.usesChip) return false
+        // A size limit sets the bitrate by itself.
+        if (settings.targetBytes != null) return true
+        val (w, h) = targetSize(source, settings)
+        val wanted = chipKbps(w, h, min(fps, settings.fpsCap?.toDouble() ?: fps), settings.crf, settings.codec)
+        return chipPays(wanted, source.sizeBytes, source.durationMs)
+    }
+
+    fun chipPays(kbps: Int, sourceBytes: Long, durationMs: Long): Boolean =
+        sourceBytes > 0L && durationMs > 0L && kbps <= CHIP_SHARE * sourceBytes * 8 / durationMs
+
     fun bitsPerPixel(crf: Int): Double =
         BPP_AT_CRF_23 * 2.0.pow((23 - crf) / 6.0)
 
@@ -47,12 +66,15 @@ object SizeEstimator {
         val h = max(2, source.height)
         val cap = settings.resolution.maxHeight
             ?: return w to h
-        if (h <= cap) return w to h
-        // Cap on the long edge, then force even numbers for yuv420p.
-        val scale = cap.toDouble() / h
-        val outH = (cap / 2) * 2
-        val outW = max(2, (w * scale).roundToInt() / 2 * 2)
-        return outW to outH
+        return capped(w, h, cap)
+    }
+
+    /** Brings the shorter side down to [cap], with even numbers for yuv420p. */
+    fun capped(w: Int, h: Int, cap: Int): Pair<Int, Int> {
+        val short = min(w, h)
+        if (short <= cap) return w to h
+        fun even(side: Int) = max(2, (side.toDouble() * cap / short).roundToInt() / 2 * 2)
+        return even(w) to even(h)
     }
 
     /** Estimated output size in bytes for the trimmed clip. */
@@ -61,6 +83,7 @@ object SizeEstimator {
         trim: TrimRange,
         settings: EncoderSettings,
         sourceFps: Double = ASSUMED_FPS,
+        chip: Boolean = chipSuits(source, settings, sourceFps),
     ): Long {
         val audioKbps = if (settings.keepAudio && source.hasAudio) settings.audioBitrateKbps else 0
         if (settings.targetBytes != null && settings.videoBitrateKbps != null) {
@@ -77,7 +100,7 @@ object SizeEstimator {
             codec = settings.codec,
             audioBitrateKbps = audioKbps,
             seconds = trim.durationMs / 1000.0,
-            chip = settings.usesChip,
+            chip = chip,
         )
     }
 

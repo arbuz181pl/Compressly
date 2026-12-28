@@ -41,7 +41,8 @@ Completely free. No ads. Open source.
 | 📐 **Fit every platform** | 9:16, 4:5, 1:1 or 16:9, with black bars, a blurred background or a crop. |
 | 📦 **Hit a size limit** | Pick 8, 10, 20, 25, 50 or 100 MB. The 20 MB choice is meant for Discord. |
 | 🔁 **Change the file type** | MP4, MOV, MKV, WebM or GIF. Sound only as M4A, MP3 or WAV. |
-| 🗂️ **Shrink many at once** | Pick a few videos and let them finish in the background. |
+| 🗂️ **Shrink many at once** | Pick a few videos and let them finish, also with the screen off. |
+| ⚡ **Save big videos fast** | Large videos go through the video chip of your phone. |
 
 Your original files stay as they are, and everything happens on your phone: the app does not even ask for internet access.
 It speaks English, Polish, German, Spanish, French and Portuguese.
@@ -151,7 +152,11 @@ UI (Compose · Material 3 Expressive)
 
 Decisions worth knowing about:
 
-- **Sources are staged into the cache first.** SAF pipes are seek-hostile and accurate
+- **Large videos go through the phone's video chip** (`ChipEngine`, Media3 Transformer). On a Galaxy S26 Ultra a
+  two-minute 4K test video took about 30 seconds instead of five and a half minutes with x264 `veryfast`. The chip works from a
+  bitrate, so its files are larger than x264's, and videos that are already small still go to x264. So do
+  studio edits that change more than the length, and anything the chip refuses.
+- **For FFmpeg, sources are staged into the cache first.** SAF pipes are seek-hostile and accurate
   trimming needs seeking, so the extra copy buys reliable `-ss`.
 - **Output goes to a temp file and is only inserted into MediaStore on success**, so a failed
   job never leaves a broken entry in the gallery.
@@ -167,13 +172,13 @@ Decisions worth knowing about:
 ### The FFmpeg command
 
 A quick shrink is built by `FFmpegArgs`; a studio edit gets its filter graph from `ProjectArgs`.
-A Balanced 720p shrink looks like this:
+A Balanced 720p shrink on the processor looks like this:
 
 ```bash
 ffmpeg -hide_banner -nostdin -loglevel error -y \
   -ss <start> -i <input> -t <duration> \
   -map 0:v:0 -map 0:a:0? \
-  -vf scale=-2:720 \
+  -vf "scale='if(gt(iw,ih),-2,720)':'if(gt(iw,ih),720,-2)'" \
   -c:v libx264 -preset veryfast -crf 28 -profile:v high -level 4.1 -pix_fmt yuv420p \
   -c:a aac -b:a 128k -ac 2 -ar 44100 \
   -metadata:s:v:0 rotate=0 -movflags +faststart \
@@ -189,6 +194,7 @@ ffmpeg -hide_banner -nostdin -loglevel error -y \
 | Language | Kotlin 2.4 |
 | UI | Jetpack Compose · Material 3 `1.5.0-beta01` (Expressive) |
 | Video engine | FFmpegKit `8.1.9` — community maintained fork |
+| Video chip | Media3 Transformer `1.11.1` |
 | Preview | Media3 ExoPlayer |
 | Background | Foreground service (`mediaProcessing`) + StateFlow queue |
 | Storage | MediaStore |

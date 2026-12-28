@@ -372,6 +372,8 @@ class CompresslyViewModel(app: Application) : AndroidViewModel(app) {
             trim = current.trim,
             settings = settings,
             sourceFps = current.editorFrameRate,
+            chip = current.kind == ExportKind.MP4 &&
+                SizeEstimator.chipSuits(video, settings, current.editorFrameRate),
         )
         _state.update { it.copy(settings = settings, estimatedBytes = bytes) }
     }

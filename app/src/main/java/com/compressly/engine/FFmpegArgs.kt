@@ -2,12 +2,11 @@ package com.compressly.engine
 
 import com.compressly.domain.ExportKind
 import com.compressly.domain.EncoderSettings
-import com.compressly.domain.SizeEstimator
 import com.compressly.domain.TrimRange
 import com.compressly.domain.VideoCodec
 import com.compressly.domain.VideoInfo
 import java.util.Locale
-import kotlin.math.roundToInt
+import kotlin.math.max
 
 /**
  * Builds the FFmpeg argument vector for a compression job.
@@ -54,10 +53,7 @@ object FFmpegArgs {
             args += listOf("-vf", filters)
         }
 
-        if (kind.isVideo) {
-            val (w, h) = SizeEstimator.targetSize(video, settings)
-            args += videoCodecArgs(settings, kind, Frame(w, h, settings.fpsCap?.toDouble() ?: DEFAULT_FPS))
-        }
+        if (kind.isVideo) args += videoCodecArgs(settings, kind)
         args += audioArgs(settings.copy(keepAudio = settings.keepAudio || kind.isSound), video.hasAudio, kind)
 
         // Rewind metadata so the player can start rendering before the whole file is read,
@@ -89,35 +85,9 @@ object FFmpegArgs {
         settings.fpsCap?.let { addAll(listOf("-r", it.toString())) }
     }
 
-    /** What the encoder will be given; the phone's own encoder works from a bitrate that depends on it. */
-    internal data class Frame(val width: Int, val height: Int, val fps: Double)
-
-    private const val DEFAULT_FPS = 30.0
-
-    /** The phone's own video encoder, many times faster than its processor. */
-    private fun chipArgs(settings: EncoderSettings, kind: ExportKind, frame: Frame): List<String> = buildList {
-        val hevc = settings.codec == VideoCodec.HEVC
-        val kbps = settings.videoBitrateKbps?.takeIf { settings.targetBytes != null }
-            ?: SizeEstimator.chipKbps(frame.width, frame.height, frame.fps, settings.crf, settings.codec)
-        addAll(listOf("-c:v", if (hevc) "hevc_mediacodec" else "h264_mediacodec", "-bitrate_mode", "vbr", "-b:v", "${kbps}k"))
-        // A key frame every two seconds keeps seeking quick.
-        addAll(listOf("-g", (frame.fps * 2).roundToInt().coerceAtLeast(1).toString()))
-        if (hevc && kind != ExportKind.MKV) addAll(listOf("-tag:v", "hvc1"))
-        addAll(listOf("-pix_fmt", "nv12"))
-        settings.fpsCap?.let { addAll(listOf("-r", it.toString())) }
-    }
-
-    internal fun videoCodecArgs(
-        settings: EncoderSettings,
-        kind: ExportKind = ExportKind.MP4,
-        frame: Frame? = null,
-    ): List<String> = buildList {
+    internal fun videoCodecArgs(settings: EncoderSettings, kind: ExportKind = ExportKind.MP4): List<String> = buildList {
         if (kind == ExportKind.WEBM) {
             addAll(vp9Args(settings))
-            return@buildList
-        }
-        if (settings.usesChip && frame != null) {
-            addAll(chipArgs(settings, kind, frame))
             return@buildList
         }
         when (settings.codec) {
@@ -195,13 +165,11 @@ object FFmpegArgs {
         val parts = mutableListOf<String>()
         val cap = settings.resolution.maxHeight
         // Only shrink; scaling up would spend bytes for no visible gain.
-        if (cap != null && video.height > cap) {
-            val outH = (cap / 2) * 2
-            if (outH >= 2) {
-                // -2 lets ffmpeg derive the width from the height and keep it even,
-                // which yuv420p requires.
-                parts += "scale=-2:$outH"
-            }
+        if (cap != null && video.shortSide > cap) {
+            // FFmpeg turns upright videos before it scales them, so it has to look for the shorter side
+            // itself. -2 derives the other one and keeps it even, which yuv420p requires.
+            val short = max(2, cap / 2 * 2)
+            parts += "scale='if(gt(iw,ih),-2,$short)':'if(gt(iw,ih),$short,-2)'"
         }
         return parts.joinToString(",")
     }

@@ -109,7 +109,7 @@
     <string name="help_crf">Le CRF décide combien de détails sont sacrifiés pour gagner de la place. Plus bas garde plus de détails et pèse plus lourd. Vers 18 on dirait l’original, 23 est de haute qualité, 28 convient au partage et 34 ou plus donne les plus petits fichiers.</string>
     <string name="help_discord">Le fichier tient dans une limite de 20 Mo. L’appli choisit débit, résolution et images par seconde selon la durée : les vidéos courtes sont plus belles.</string>
     <string name="help_resolution">Limite la hauteur de l’image. L’appli n’agrandit jamais une vidéo.</string>
-    <string name="help_speed">La puce vidéo est de loin la plus rapide. Les autres options utilisent le processeur : plus lent, fichier un peu plus petit.</string>
+    <string name="help_speed">La puce vidéo est la plus rapide pour les grosses vidéos. Celles qui sont déjà petites passent par le processeur, qui les réduit mieux. Plus lent, fichier un peu plus petit.</string>
     <string name="help_codec">H.264 fonctionne presque partout. H.265 est souvent plus léger, mais certains anciens appareils le refusent.</string>
     <string name="help_audio">Le son est enregistré en AAC. Désactivez-le si vous n’en avez pas besoin.</string>
     <string name="help_estimate">Calculée à partir de la durée, de la résolution, des images par seconde et de la qualité : elle est approximative.</string>

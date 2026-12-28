@@ -38,8 +38,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -59,6 +61,9 @@ import com.compressly.data.ThumbnailStrip
 import com.compressly.domain.ClipItem
 import com.compressly.ui.components.VideoFrame
 import com.compressly.ui.theme.Brand
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
@@ -89,7 +94,9 @@ interface TimelineActions {
 /** The strip slides under a playhead that stays in the middle of the screen. */
 @Composable
 fun StudioTimeline(
+    /** Without the playhead, so that playing only slides the strip and draws nothing anew. */
     state: StudioState,
+    playheadMs: () -> Long,
     thumbnails: ThumbnailStrip,
     /** Width of one second, before the limit for very long projects. */
     secondWidth: Dp,
@@ -128,9 +135,19 @@ fun StudioTimeline(
         }
     }
     // Everything else moves the playhead: the strip follows.
-    LaunchedEffect(state.playheadMs, pxPerMs, total) {
-        val x = (state.playheadMs * pxPerMs).roundToInt()
-        if ((livePlaying || !scroll.isScrollInProgress) && abs(scroll.value - x) > 1) scroll.scrollTo(x)
+    val livePlayhead by rememberUpdatedState(playheadMs)
+    LaunchedEffect(pxPerMs, total) {
+        snapshotFlow { livePlayhead() }.collect { ms ->
+            val x = (ms * pxPerMs).roundToInt()
+            if ((livePlaying || !scroll.isScrollInProgress) && abs(scroll.value - x) > 1) {
+                // A finger on the strip interrupts this move; the next ones must still come through.
+                try {
+                    scroll.scrollTo(x)
+                } catch (_: CancellationException) {
+                    currentCoroutineContext().ensureActive()
+                }
+            }
+        }
     }
 
     BoxWithConstraints(modifier.background(Brand.Cream)) {
@@ -258,9 +275,13 @@ private fun Ruler(total: Long, pxPerMs: Float, scroll: ScrollState, halfPx: Floa
         .firstOrNull { it * pxPerMs >= gapPx } ?: 1_800_000L
     Box(Modifier.fillMaxWidth().height(22.dp)) {
         // Only the labels on screen; an hour of video would otherwise mean thousands.
-        val from = ((scroll.value - halfPx) / pxPerMs / step).toLong().coerceAtLeast(0L)
-        val to = ((scroll.value + halfPx) / pxPerMs / step).toLong().coerceAtMost(total / step)
-        for (i in from..to) {
+        val shown by remember(pxPerMs, step, total, halfPx) {
+            derivedStateOf {
+                val from = ((scroll.value - halfPx) / pxPerMs / step).toLong().coerceAtLeast(0L)
+                from..((scroll.value + halfPx) / pxPerMs / step).toLong().coerceAtMost(total / step)
+            }
+        }
+        for (i in shown) {
             val ms = i * step
             Text(
                 if (step < 1000) Format.preciseDuration(ms) else Format.duration(ms),
@@ -300,11 +321,14 @@ private fun ClipBlock(
         ) {
             val cell = 58.dp
             val count = max(1, ceil(w / cell).toInt())
-            val seen = with(density) { (scroll.value.toDp() - half - x) / cell }
-            val span = with(density) { (half * 2) / cell }
-            val first = (seen.toInt() - 1).coerceIn(0, count - 1)
-            val last = ((seen + span).toInt() + 1).coerceIn(0, count - 1)
-            for (i in first..last) {
+            val shown by remember(x, half, count, density) {
+                derivedStateOf {
+                    val seen = with(density) { (scroll.value.toDp() - half - x) / cell }
+                    val span = half * 2 / cell
+                    (seen.toInt() - 1).coerceIn(0, count - 1)..((seen + span).toInt() + 1).coerceIn(0, count - 1)
+                }
+            }
+            for (i in shown) {
                 key(i) {
                     val at = clip.trim.startMs + clip.trim.durationMs * i / count
                     Thumb(clip.video.uri, at, thumbnails, Modifier.offset(x = cell * i).width(cell).fillMaxHeight())

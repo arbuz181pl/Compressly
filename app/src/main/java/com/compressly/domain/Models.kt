@@ -1,6 +1,7 @@
 package com.compressly.domain
 
 import android.net.Uri
+import kotlin.math.min
 
 /** A video as discovered in MediaStore, with the metadata the editor needs. */
 data class VideoInfo(
@@ -16,8 +17,11 @@ data class VideoInfo(
     val aspectRatio: Float
         get() = if (height > 0) width.toFloat() / height else 16f / 9f
 
+    /** What "1080p" stands for: the height of a wide video, the width of an upright one. */
+    val shortSide: Int get() = min(width, height)
+
     val resolutionLabel: String
-        get() = if (width <= 0 || height <= 0) "Unknown" else "${height}p"
+        get() = if (width <= 0 || height <= 0) "Unknown" else "${shortSide}p"
 
     val shortName: String
         get() = displayName.substringBeforeLast('.').take(42)
@@ -86,7 +90,7 @@ data class EncoderSettings(
 ) {
     val cannotFit: Boolean get() = targetBytes != null && videoBitrateKbps == null
 
-    /** Phones only promise encoders for these two. */
+    /** Phones only promise encoders for these two, and only plain MP4 files are made this way. */
     val usesChip: Boolean get() = speed == SpeedPreset.CHIP && codec != VideoCodec.MPEG4
 }
 
@@ -111,7 +115,7 @@ enum class CompressionPreset(
         EXTREME -> EncoderSettings(
             codec = VideoCodec.H264,
             crf = 33,
-            resolution = capFor(source.height, ResolutionOption.SD),
+            resolution = capFor(source.shortSide, ResolutionOption.SD),
             speed = SpeedPreset.CHIP,
             audioBitrateKbps = 96,
             fpsCap = 30,
@@ -119,7 +123,7 @@ enum class CompressionPreset(
         BALANCED -> EncoderSettings(
             codec = VideoCodec.H264,
             crf = 28,
-            resolution = capFor(source.height, ResolutionOption.FHD),
+            resolution = capFor(source.shortSide, ResolutionOption.FHD),
             speed = SpeedPreset.CHIP,
             audioBitrateKbps = 128,
             fpsCap = null,
@@ -127,7 +131,7 @@ enum class CompressionPreset(
         QUALITY -> EncoderSettings(
             codec = VideoCodec.H264,
             crf = 21,
-            resolution = capFor(source.height, ResolutionOption.ORIGINAL),
+            resolution = capFor(source.shortSide, ResolutionOption.ORIGINAL),
             speed = SpeedPreset.CHIP,
             audioBitrateKbps = 192,
             fpsCap = null,
@@ -138,14 +142,14 @@ enum class CompressionPreset(
 }
 
 /**
- * The resolution option matching the source's actual height: the smallest cap that still
+ * The resolution option matching the source's shorter side: the smallest cap that still
  * contains it. Picking the largest fitting cap would label a 720p source as 2160p.
- * Falls back to ORIGINAL when the source is taller than every option.
+ * Falls back to ORIGINAL when the source is larger than every option.
  */
-private fun capFor(sourceHeight: Int, fallback: ResolutionOption): ResolutionOption {
-    if (sourceHeight <= 0) return fallback
+private fun capFor(shortSide: Int, fallback: ResolutionOption): ResolutionOption {
+    if (shortSide <= 0) return fallback
     return ResolutionOption.entries
-        .filter { it.maxHeight != null && sourceHeight <= it.maxHeight }
+        .filter { it.maxHeight != null && shortSide <= it.maxHeight }
         .minByOrNull { it.maxHeight ?: Int.MAX_VALUE }
         ?: ResolutionOption.ORIGINAL
 }
@@ -198,6 +202,10 @@ data class CompressJob(
     val projectFps: Double = 30.0,
     val kind: ExportKind = ExportKind.MP4,
 ) {
+    /** Edits with several clips, texts or sounds need FFmpeg, which works on the processor. */
+    fun usesChip(fps: Double): Boolean =
+        project == null && kind == ExportKind.MP4 && SizeEstimator.chipSuits(video, settings, fps)
+
     /** 0 when there is no fair comparison: photos, or a sound or GIF made from a video. */
     val savedBytes: Long
         get() = if (trimmedSourceBytes <= 0L) 0L else result?.let { trimmedSourceBytes - it.sizeBytes } ?: 0L

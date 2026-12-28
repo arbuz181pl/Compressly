@@ -185,6 +185,14 @@ data class EditProject(
         return clips.lastIndex
     }
 
+    /** The only clip, when nothing but its length was changed. Such an edit can take the fast way out. */
+    val onlyCut: ClipItem?
+        get() = clips.singleOrNull()?.takeIf { clip ->
+            clip.video.sizeBytes > 0L &&
+                clip == ClipItem(clip.video, clip.trim, id = clip.id, transition = clip.transition, smooth = clip.smooth) &&
+                copy(backdrop = Backdrop.BLACK, duck = false) == EditProject(clips)
+        }
+
     /** Source bytes behind the parts that are kept, or 0 when photos make that meaningless. */
     val sourceBytes: Long
         get() = if (clips.any { it.video.sizeBytes <= 0L }) 0L

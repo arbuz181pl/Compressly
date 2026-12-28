@@ -46,7 +46,9 @@ class VideoProbe(private val context: Context) {
             retriever.setDataSource(context, uri)
             val w = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull()
             val h = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull()
-            if (w != null && h != null && w > 0 && h > 0) w to h else null
+            // The video chip stores upright videos lying down, with a note to turn them.
+            val turned = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() in listOf(90, 270)
+            if (w == null || h == null || w <= 0 || h <= 0) null else if (turned) h to w else w to h
         } catch (t: Throwable) {
             null
         } finally {

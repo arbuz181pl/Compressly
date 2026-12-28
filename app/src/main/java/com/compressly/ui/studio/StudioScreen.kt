@@ -105,6 +105,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -237,6 +238,10 @@ fun StudioScreen(
         }
     }
 
+    // The playhead moves thirty times a second, and most of the screen has no use for it.
+    val live by rememberUpdatedState(state)
+    val still = remember(state.copy(playheadMs = 0L)) { state }
+
     BackHandler {
         when {
             panel != null -> panel = null
@@ -329,7 +334,8 @@ fun StudioScreen(
         }
 
         StudioTimeline(
-            state = state,
+            state = still,
+            playheadMs = { live.playheadMs },
             thumbnails = thumbnails,
             secondWidth = wide.dp,
             actions = actions,
@@ -349,7 +355,7 @@ fun StudioScreen(
                 if (open == null) Spacer(Modifier.fillMaxWidth())
                 else ToolPanel(
                     panel = open,
-                    state = state,
+                    state = still,
                     vm = vm,
                     onClose = { panel = null },
                     onAudioFile = { pickAudio.launch(arrayOf("audio/*")) },

@@ -340,7 +340,7 @@ fun EditorScreen(
                 optionLabel = { if (it.maxHeight == null) original else it.label },
                 // Never offer a cap larger than the source; upscaling only wastes bytes.
                 enabledOptions = ResolutionOption.entries.filter { candidate ->
-                    candidate.maxHeight == null || video.height <= candidate.maxHeight
+                    candidate.maxHeight == null || video.shortSide <= candidate.maxHeight
                 },
                 onSelect = { option -> onSettingsChange { current -> current.copy(resolution = option) } },
                 help = stringResource(R.string.help_resolution),

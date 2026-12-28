@@ -109,7 +109,7 @@
     <string name="help_crf">El CRF decide cuánto detalle se pierde para ahorrar espacio. Más bajo conserva más detalle y ocupa más. Cerca de 18 parece el original, 23 es alta calidad, 28 va bien para compartir y desde 34 da los archivos más pequeños.</string>
     <string name="help_discord">Hace que el archivo quepa en 20 MB. La app elige tasa de bits, resolución y fotogramas según la duración, así que los vídeos cortos se ven mejor.</string>
     <string name="help_resolution">Limita la altura de la imagen. La app nunca agranda un vídeo.</string>
-    <string name="help_speed">El chip de vídeo es con diferencia lo más rápido. Las demás opciones usan el procesador: más lento, archivo algo menor.</string>
+    <string name="help_speed">El chip de vídeo es lo más rápido con vídeos grandes. Los que ya son pequeños pasan al procesador, que los reduce mejor. Más lento, archivo algo menor.</string>
     <string name="help_codec">H.264 funciona casi en todas partes. H.265 suele ocupar menos, pero algunos móviles y apps antiguos no lo admiten.</string>
     <string name="help_audio">El sonido se guarda en AAC. Desactívalo si no lo necesitas.</string>
     <string name="help_estimate">Se calcula con duración, resolución, fotogramas y calidad: es aproximado.</string>

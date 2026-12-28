@@ -113,18 +113,9 @@ class ProjectArgsTest {
     }
 
     @Test
-    fun `the phone's encoder gets a bitrate, and the processor takes over when asked`() {
-        val frame = FFmpegArgs.Frame(1920, 1080, 30.0)
-        val chip = FFmpegArgs.videoCodecArgs(EncoderSettings(), frame = frame)
-        assertTrue(chip.contains("h264_mediacodec"))
-        assertTrue(chip[chip.indexOf("-b:v") + 1].removeSuffix("k").toInt() in 2_000..8_000)
-        assertTrue("-crf" !in chip)
-
-        val limited = FFmpegArgs.videoCodecArgs(EncoderSettings(targetBytes = 1, videoBitrateKbps = 900), frame = frame)
-        assertTrue(limited.contains("900k"))
-
-        val processor = FFmpegArgs.videoCodecArgs(EncoderSettings(speed = SpeedPreset.VERYFAST), frame = frame)
-        assertTrue(processor.containsAll(listOf("libx264", "veryfast", "-crf")))
-        assertTrue(FFmpegArgs.videoCodecArgs(EncoderSettings(), ExportKind.WEBM, frame).contains("libvpx-vp9"))
+    fun `FFmpeg never drives the phone's own encoder`() {
+        val args = FFmpegArgs.videoCodecArgs(EncoderSettings(speed = SpeedPreset.CHIP))
+        assertTrue(args.containsAll(listOf("libx264", "veryfast", "-crf")))
+        assertTrue(args.none { "mediacodec" in it })
     }
 }
