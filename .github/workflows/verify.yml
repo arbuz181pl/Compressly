@@ -63,8 +63,9 @@ jobs:
       - name: Unit tests
         run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest
 
-      - name: Compile debug APK
-        run: ./gradlew --no-daemon --stacktrace :app:assembleDebug
+      # People install this one, so it is built as fast as a release.
+      - name: Compile test APK (debug key, optimized)
+        run: ./gradlew --no-daemon --stacktrace :app:assembleDebug -PoptimizedDebug
 
       - name: Compile release APK (unsigned)
         run: ./gradlew --no-daemon --stacktrace :app:assembleRelease

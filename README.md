@@ -95,7 +95,8 @@ variants, runs the unit tests, and fails on lint errors.
 
 It never signs anything, but it **does** attach the APKs to a rolling GitHub release tagged
 `ci-<commit>`, so a downloadable debug and unsigned-release APK exists for every commit
-without anyone building locally.
+without anyone building locally. That debug APK is built with `-PoptimizedDebug`: same debug
+key, but optimized like a release, because a debuggable build stutters in the editor.
 
 > [!NOTE]
 > Both workflows use the Android SDK that GitHub's runners already provide rather than

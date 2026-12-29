@@ -73,6 +73,17 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
+            // A debuggable app draws several times slower, which shows as stutter in the editor.
+            // -PoptimizedDebug builds the installable test APK with the speed of a release.
+            if (providers.gradleProperty("optimizedDebug").isPresent) {
+                isDebuggable = false
+                isMinifyEnabled = true
+                isShrinkResources = true
+                proguardFiles(
+                    getDefaultProguardFile("proguard-android-optimize.txt"),
+                    "proguard-rules.pro",
+                )
+            }
         }
     }
 
